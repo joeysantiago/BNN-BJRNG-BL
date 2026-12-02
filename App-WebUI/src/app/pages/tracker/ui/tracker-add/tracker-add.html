@@ -28,22 +28,10 @@
       }
       @if (found(); as f) {
         <section class="steps" aria-labelledby="tr-imp-h" aria-live="polite">
-          <h3 id="tr-imp-h">{{ i18n.t(progress() ? 'tracker.imp.working' : 'tracker.imp.done') }}</h3>
+          <h3 id="tr-imp-h">{{ i18n.t('tracker.imp.done') }}</h3>
           <p class="small">{{ i18n.t('tracker.imp.found', { total: f.total, bank: f.bank }) }}</p>
-          @if (progress(); as p) {
-            <p class="small">{{ i18n.t('tracker.imp.progress', { done: p.done, total: p.total }) }}</p>
-            <progress [value]="p.done" [max]="p.total"></progress>
-          }
           @if (!f.bank) {
             <p class="outcome skipped">{{ i18n.t('tracker.imp.none') }}</p>
-          }
-          @if (imported(); as r) {
-            <dl class="imp-sum">
-              <div><dt>{{ i18n.t('tracker.imp.created') }}</dt><dd>{{ r.created }}</dd></div>
-              <div><dt>{{ i18n.t('tracker.imp.duplicates') }}</dt><dd>{{ r.duplicates }}</dd></div>
-              <div><dt>{{ i18n.t('tracker.imp.skipped') }}</dt><dd>{{ r.skipped }}</dd></div>
-              <div><dt>{{ i18n.t('tracker.imp.already') }}</dt><dd>{{ r.already }}</dd></div>
-            </dl>
           }
         </section>
       }
@@ -54,34 +42,13 @@
       <label class="field"><span>{{ i18n.t('tracker.add.sender') }}</span>
         <input class="in" maxlength="20" autocomplete="off" placeholder="AD-HDFCBK" [value]="sender()" (input)="sender.set($any($event.target).value)" /></label>
       <div class="row end">
-        @if (result()) {
-          <button type="button" class="btn" (click)="again()">{{ i18n.t('tracker.add.again') }}</button>
-        }
         <button type="button" class="btn pri" [disabled]="state.busy() || !body().trim()" (click)="read()"><svg stIco="sms" [size]="18"></svg>{{ i18n.t('tracker.add.read') }}</button>
       </div>
 
-      @if (result(); as r) {
-        <section class="steps" aria-labelledby="tr-steps-h" aria-live="polite">
-          <h3 id="tr-steps-h">{{ i18n.t('tracker.add.what') }}</h3>
-          <ol>
-            @for (s of r.steps; track $index) {
-              <li [class.bad]="!s.ok">
-                <svg [stIco]="s.ok ? 'check' : 'x'" [size]="16"></svg>
-                <span><b>{{ i18n.t('tracker.step.' + s.key) }}</b> {{ stepText(s) }}</span>
-                <small>{{ i18n.t('tracker.where.' + s.where) }}</small>
-              </li>
-            }
-          </ol>
-          <p class="outcome" [class]="'outcome ' + r.outcome">
-            @if (r.txn; as t) {
-              {{ i18n.t(r.outcome === 'duplicate' ? 'tracker.out.duplicate' : 'tracker.out.created', { name: state.title(t), amount: state.money(t.amount), status: i18n.t('tracker.status.' + t.status) }) }}
-              <button type="button" class="btn sm" (click)="openTxn(t.id)">{{ i18n.t('tracker.open') }}</button>
-            } @else {
-              {{ i18n.t('tracker.out.' + r.reason) }}
-            }
-          </p>
-        </section>
+      @if (note()) {
+        <p class="imp-note" role="status">{{ note() }}</p>
       }
+
     }
   </div>
 </section>

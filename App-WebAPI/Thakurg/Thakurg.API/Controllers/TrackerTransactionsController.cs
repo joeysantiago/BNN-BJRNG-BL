@@ -19,10 +19,13 @@ public class TrackerTransactionsController : ControllerBase
 {
     private readonly ITrackerFlowService _flowService;
 
+    private readonly ITrackerSyncService _syncService;
+
     private readonly ITrackerTransactionService _transactionService;
 
-    public TrackerTransactionsController(ITrackerTransactionService transactionService, ITrackerFlowService flowService)
+    public TrackerTransactionsController(ITrackerTransactionService transactionService, ITrackerFlowService flowService, ITrackerSyncService syncService)
     {
+        _syncService = syncService;
         _transactionService = transactionService;
         _flowService = flowService;
     }
@@ -64,6 +67,13 @@ public class TrackerTransactionsController : ControllerBase
     public async Task<ActionResult<ApiResponse<TrackerDataDto>>> SetFlow(int id, [FromBody] TrackerFlowRequestDto request, CancellationToken cancellationToken)
     {
         return Result(await _flowService.SetFlowAsync(HttpContext.TrackerCaller(), id, request, cancellationToken));
+    }
+
+    // Every change and bank SMS the app saved on the device, applied together; the answer carries the whole Tracker data once.
+    [HttpPost("sync")]
+    public async Task<ActionResult<ApiResponse<TrackerSyncReadDto>>> Sync([FromBody] TrackerSyncRequestDto request, CancellationToken cancellationToken)
+    {
+        return Ok(ApiResponse<TrackerSyncReadDto>.SuccessResponse(await _syncService.SyncAsync(HttpContext.TrackerCaller(), request, cancellationToken)));
     }
 
     [HttpPost("sms/import")]

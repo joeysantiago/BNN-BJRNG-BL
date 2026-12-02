@@ -25,6 +25,9 @@
             <button type="button" class="btn pri" [disabled]="state.busy()" (click)="tracking('enable')"><svg stIco="shield" [size]="18"></svg>{{ i18n.t('tracker.privacy.turnOn') }}</button>
           }
         }
+        @if (d.tracking.state === 'enabled' && phone.available) {
+          <button type="button" class="btn" [disabled]="state.busy()" (click)="readAll()"><svg stIco="sms" [size]="18"></svg>{{ i18n.t('tracker.privacy.readAll') }}</button>
+        }
         @if (d.tracking.state !== 'permission') {
           <button type="button" class="btn danger" [disabled]="state.busy()" (click)="tracking('revoke')">{{ i18n.t('tracker.privacy.revoke') }}</button>
         }

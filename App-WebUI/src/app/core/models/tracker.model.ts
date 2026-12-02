@@ -25,8 +25,8 @@ export type TrackerAlertType = 'newTx' | 'categorized' | 'verify' | 'duplicate' 
 /** How the money moved; the name shows through the key tracker.method.<code>. */
 export type TrackerMethod = 'upi' | 'debitCard' | 'creditCard' | 'card' | 'neft' | 'imps' | 'rtgs' | 'netBanking' | 'atm' | 'bank' | 'cash';
 
-/** Why a transaction is a duplicate (tracker.dup.<code>); echo: a bank's confirmation of a transfer already counted. */
-export type TrackerDupReason = 'sameText' | 'sameRef' | 'sameAmount' | 'echo';
+/** Why a transaction is a duplicate (tracker.dup.<code>); echo: a bank's confirmation of a transfer already counted; cardEcho: a card's payment told twice. */
+export type TrackerDupReason = 'sameText' | 'sameRef' | 'sameAmount' | 'echo' | 'cardEcho';
 
 /**
  * What a transaction counts towards (tracker.flow.<code>). Spend, card spend and EMI are spending; salary and income are income; a card bill paid leaves the
@@ -102,6 +102,7 @@ export interface TrackerTxn {
   flowEdited: boolean;
   kind: string | null;
   dupOf: number | null;
+  isRecurring: boolean;
   typeGuessed: boolean;
   loanId: number | null;
   method: TrackerMethod;
@@ -110,8 +111,10 @@ export interface TrackerTxn {
   status: TrackerStatus;
   account: string | null;
   sms: TrackerSms | null;
+  bankCode: string | null;
   merchant: string | null;
   accountId: number | null;
+  confirmedBy: string | null;
   dupWhy: TrackerDupReason | null;
 }
 
@@ -174,6 +177,7 @@ export interface TrackerAccount {
   emi: number | null;
   dueOn: string | null;
   label: string | null;
+  bankCode: string | null;
   type: TrackerAccountType;
   statementTotal: number | null;
 }
@@ -196,6 +200,14 @@ export interface TrackerTotals {
   spending: number;
   bankSpend: number;
   cardSpend: number;
+}
+
+/** A bank or payment app: its SMS sender codes, its logo in public/banks (null: none, the badge shows), and the short name and brand colour of the badge. */
+export interface TrackerBankMeta {
+  color: string;
+  short: string;
+  logo: string | null;
+  codes: readonly string[];
 }
 
 /** A category: its code (name tracker.cat.<code>), colour and emoji. */
@@ -248,7 +260,7 @@ export interface TrackerNavItem {
 }
 
 /** The names of the line icons (tracker-icons.ts), the same drawings as Khataebook's plus a few of Tracker's own. */
-export type TrackerIconName = 'home' | 'list' | 'user' | 'plus' | 'search' | 'x' | 'check' | 'alert' | 'bell' | 'settings' | 'shield' | 'trash' | 'edit' | 'download' | 'zap' | 'trend' | 'wallet' | 'chev' | 'info' | 'sms' | 'copies' | 'pause' | 'play' | 'layers' | 'down' | 'up' | 'tag' | 'spark' | 'filter';
+export type TrackerIconName = 'home' | 'list' | 'user' | 'plus' | 'search' | 'x' | 'check' | 'alert' | 'bell' | 'settings' | 'shield' | 'trash' | 'edit' | 'download' | 'zap' | 'trend' | 'wallet' | 'chev' | 'info' | 'sms' | 'copies' | 'pause' | 'play' | 'layers' | 'down' | 'up' | 'tag' | 'spark' | 'filter' | 'sync';
 
 /** One shape of a line icon; only the attributes of its tag are set. */
 export interface TrackerIconShape {
@@ -269,4 +281,42 @@ export interface TrackerIconShape {
 export interface TrackerNotice {
   text: string;
   error: boolean;
+}
+
+/** What a change made on the device is: one of the kinds POST /tracker/sync applies. */
+export type TrackerOpKind = 'add' | 'edit' | 'remove' | 'act' | 'category' | 'flow' | 'label' | 'details' | 'settings' | 'alerts-read' | 'tracking';
+
+/** One change saved on the device until the next sync; a negative id is the tempId of a transaction added since the last sync. */
+export interface TrackerOp {
+  id?: number | null;
+  action?: string;
+  tempId?: number;
+  category?: string;
+  flow?: TrackerFlow;
+  remember?: boolean;
+  kind: TrackerOpKind;
+  owner?: TrackerOwner;
+  label?: string | null;
+  settings?: TrackerSettings;
+  request?: TrackerTxnRequest;
+}
+
+/** What waits on the device for the next sync: the changes in the order they were made, and the bank SMS to read. */
+export interface TrackerOutbox {
+  ops: TrackerOp[];
+  messages: TrackerImportSms[];
+}
+
+/** What the device keeps for Tracker: the last data from the server with the changes applied, and what still waits to be sent. */
+export interface TrackerCache {
+  outbox: TrackerOutbox;
+  data: TrackerData | null;
+}
+
+/** The answer of POST /tracker/sync. */
+export interface TrackerSyncResult {
+  failed: number;
+  applied: number;
+  state: TrackerData;
+  import: TrackerImportResult;
 }

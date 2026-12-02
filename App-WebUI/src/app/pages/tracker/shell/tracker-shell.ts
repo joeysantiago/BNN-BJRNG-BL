@@ -6,15 +6,17 @@ import { I18nService } from '../../../core/i18n.service';
 import { UserAvatar } from '../../../shared/user-avatar';
 import { ThemeService } from '../../../core/theme.service';
 import { TrackerAdd } from '../ui/tracker-add/tracker-add';
+import { AppPwaService } from '../../../core/app-pwa.service';
 import { TrackerIcon } from '../ui/tracker-icon/tracker-icon';
 import { TrackerMenus } from '../ui/tracker-menus/tracker-menus';
 import { TrackerNavItem } from '../../../core/models/tracker.model';
 import { TrackerDrawer } from '../ui/tracker-drawer/tracker-drawer';
 import { TrackerDetails } from '../ui/tracker-details/tracker-details';
+import { TrackerPhoneService } from '../../../core/tracker-phone.service';
 import { TrackerStateService } from '../../../core/tracker-state.service';
 import { TrackerOverlays } from '../ui/tracker-overlays/tracker-overlays';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { Component, ViewEncapsulation, afterNextRender, computed, effect, inject, signal } from '@angular/core';
+import { Component, OnDestroy, ViewEncapsulation, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 
 /**
  * The frame of the Tracker app, the same as Tasks and Khataebook: a rail on wide screens, a top bar (tracking status, alerts bell, and the site's own
@@ -30,13 +32,15 @@ import { Component, ViewEncapsulation, afterNextRender, computed, effect, inject
   encapsulation: ViewEncapsulation.None,
 })
 
-export class TrackerShell {
+export class TrackerShell implements OnDestroy {
   private readonly title = inject(Title);
   private readonly router = inject(Router);
   private readonly skipped = signal(false);
+  private readonly pwa = inject(AppPwaService);
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18nService);
   protected readonly theme = inject(ThemeService);
+  private readonly phone = inject(TrackerPhoneService);
   protected readonly state = inject(TrackerStateService);
   protected readonly appName = computed(() => this.i18n.page('tracker'));
   protected readonly crumb = computed(() => this.i18n.t('tracker.nav.' + (this.screen() || 'home')));
@@ -56,13 +60,28 @@ export class TrackerShell {
 
   constructor() {
     effect(() => this.title.setTitle(`${this.crumb()} · ${this.appName()}`));
-    afterNextRender(() => void this.state.load());
+    // In the Android app the phone's bank SMS are sent once the data is in (TrackerPhoneService).
+    // The installed Tracker app (/apps/tracker/) keeps its own manifest; on the plain site the page shows Tracker's until it is left.
+    afterNextRender(() => {
+      this.pwa.enter('tracker');
+      void this.state.load().then(() => this.phone.start());
+    });
   }
 
   // #region Public Methods
 
   later(): void {
     this.skipped.set(true);
+  }
+
+  ngOnDestroy(): void {
+    this.pwa.leave();
+  }
+
+  /** The Sync button: saves what the phone caught, then sends every change and bank SMS saved on the device in one call. The only way the database is used. */
+  async sync(): Promise<void> {
+    await this.phone.collect();
+    await this.state.sync();
   }
 
   /** The rail link or bottom tab of the screen that is open. */

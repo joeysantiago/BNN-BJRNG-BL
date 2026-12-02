@@ -1,17 +1,14 @@
 import { I18nService } from '../../../core/i18n.service';
 import { TrackerNotice } from '../../../core/models/tracker.model';
 import { TrackerApiService } from '../../../core/tracker-api.service';
-import { TrackerDetails } from '../ui/tracker-details/tracker-details';
 import { TrackerStateService } from '../../../core/tracker-state.service';
 import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
 
 /**
- * Tracker's part of the Profile page (FEATURE_PROFILE): "My details" (the names and mobiles that make a transfer between your own accounts a self transfer)
- * and your data in Tracker. Download it all (JSON), delete the original SMS texts but keep the transactions, or delete everything Tracker keeps for you. Each delete asks again before it runs. The account, its login and the other apps stay.
+ * Tracker's part of the Profile page (FEATURE_PROFILE): your data in Tracker ("My details", the names and mobiles, sit in the page's Your details card: FEATURE_PROFILE_DETAILS). Download it all (JSON), delete the original SMS texts but keep the transactions, or delete everything Tracker keeps for you. Each delete asks again before it runs. The account, its login and the other apps stay.
  */
 @Component({
   selector: 'app-tracker-profile-panel',
-  imports: [TrackerDetails],
   templateUrl: './tracker-profile-panel.html',
   styleUrl: './tracker-profile-panel.scss',
 })
@@ -55,7 +52,7 @@ export class TrackerProfilePanel {
     this.sure.set(null);
     await this.work(async () => {
       const res = what === 'texts' ? await this.api.deleteSmsTexts() : await this.api.deleteAll();
-      this.state.data.set(res.data);
+      await this.state.adopt(res.data, what === 'all');
       this.withText.set(res.data.txns.filter((t) => t.sms).length);
       return res.text;
     });
@@ -66,13 +63,13 @@ export class TrackerProfilePanel {
   // #region Private Methods
 
   private async load(): Promise<void> {
-    try {
-      const data = await this.api.state();
-      this.state.data.set(data);
+    if (!this.state.data())
+      await this.state.load();
+    const data = this.state.data();
+    if (data)
       this.withText.set(data.txns.filter((t) => t.sms).length);
-    } catch (e) {
-      this.notice.set({ text: (e as Error).message, error: true });
-    }
+    else
+      this.notice.set({ text: this.i18n.t('tracker.loadFailed'), error: true });
   }
 
   private async work(job: () => Promise<string>): Promise<void> {

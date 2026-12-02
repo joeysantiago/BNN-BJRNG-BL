@@ -1,5 +1,6 @@
 import { I18nService } from '../../../core/i18n.service';
 import { TrackerRow } from '../ui/tracker-row/tracker-row';
+import { TrackerBank } from '../ui/tracker-bank/tracker-bank';
 import { TrackerIcon } from '../ui/tracker-icon/tracker-icon';
 import { TrackerPeriod } from '../ui/tracker-period/tracker-period';
 import { TrackerStateService } from '../../../core/tracker-state.service';
@@ -13,7 +14,7 @@ import { TrackerAccount, TrackerFlow, TrackerTxn } from '../../../core/models/tr
  */
 @Component({
   selector: 'app-tracker-cards',
-  imports: [TrackerIcon, TrackerRow, TrackerPeriod],
+  imports: [TrackerBank, TrackerIcon, TrackerRow, TrackerPeriod],
   templateUrl: './tracker-cards.html',
   styleUrl: './tracker-cards.scss',
   encapsulation: ViewEncapsulation.None,
@@ -29,13 +30,16 @@ export class TrackerCards {
   protected readonly bills = computed(() => this.newest(this.state.inPeriod().filter((t) => t.flow === 'cardBillPaid')));
   /** The period's totals: card purchases (less money back), bills paid from the bank, EMIs. */
   protected readonly totals = computed(() => ({ cards: this.state.totals().cardSpend, bills: this.state.totals().cardBill, emi: this.state.totals().emi }));
-  /** Each loan with its EMI and the EMIs paid in the period. */
+  /** All loans together: the active loans' EMIs of one month, and the EMIs paid in the period. */
+  protected readonly emiTotal = computed(() => ({ month: this.state.monthlyEmi(), paid: this.loans().reduce((n, l) => n + l.paid, 0) }));
+  /** Each loan with its EMI and the EMIs paid in the period; the loans still being paid first, the ones with no EMI lately after them. */
   protected readonly loans = computed(() => {
     const list = this.state.inPeriod();
+    const active = new Set(this.state.activeLoans().map((a) => a.id));
     return this.accounts().filter((a) => a.type === 'loan').map((account) => {
       const txns = this.newest(list.filter((t) => t.loanId === account.id));
-      return { account, txns, paid: this.sum(txns, 'emi') };
-    });
+      return { account, txns, paid: this.sum(txns, 'emi'), active: active.has(account.id) };
+    }).sort((a, b) => Number(b.active) - Number(a.active));
   });
   /** Each card with the period's purchases, money back, payments received and transactions; the busiest card first. */
   protected readonly cards = computed(() => {
@@ -63,7 +67,7 @@ export class TrackerCards {
   }
 
   async save(a: TrackerAccount): Promise<void> {
-    if (await this.state.run(() => this.state.api.label(a.id, this.draft().trim() || null)))
+    if (await this.state.queue({ kind: 'label', id: a.id, label: this.draft().trim() || null }))
       this.editing.set(null);
   }
 

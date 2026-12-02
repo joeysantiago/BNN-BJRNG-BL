@@ -1,3 +1,4 @@
+import { TrackerBank } from '../tracker-bank/tracker-bank';
 import { TrackerForm } from '../tracker-form/tracker-form';
 import { TrackerIcon } from '../tracker-icon/tracker-icon';
 import { I18nService } from '../../../../core/i18n.service';
@@ -13,7 +14,7 @@ import { TrackerFlow, TrackerTxn, TrackerTxnRequest } from '../../../../core/mod
  */
 @Component({
   selector: 'app-tracker-drawer',
-  imports: [TrackerIcon, TrackerForm],
+  imports: [TrackerBank, TrackerIcon, TrackerForm],
   templateUrl: './tracker-drawer.html',
   host: { '(document:keydown.escape)': 'close()' },
 })
@@ -34,7 +35,7 @@ export class TrackerDrawer {
     return { amount: t.amount, type: t.type, merchant: t.merchant, category: t.category, method: t.method, at: t.at, note: t.note };
   });
   /** What money out can count towards, and money in ("Mark as…"). */
-  protected readonly flows = computed<TrackerFlow[]>(() => (this.txn().type === 'debit' ? ['spend', 'cardSpend', 'emi', 'cardBillPaid', 'selfTransfer'] : ['salary', 'income', 'refund', 'cardRefund', 'loanIn', 'selfTransfer', 'cardPaymentIn']));
+  protected readonly flows = computed<TrackerFlow[]>(() => (this.txn().type === 'debit' ? ['spend', 'cardSpend', 'emi', 'cardBillPaid', 'selfTransfer'] : ['salary', 'income', 'refund', 'cardRefund', 'loanIn', 'selfTransfer', 'cardPaymentIn', 'emi']));
   /** The SMS split into plain and marked parts (amount, merchant, account, reference), so the page can mark them without inserting HTML. */
   protected readonly smsParts = computed(() => {
     const sms = this.txn().sms;
@@ -74,27 +75,27 @@ export class TrackerDrawer {
       return;
     }
     const id = this.txn().id;
-    void this.state.run(() => this.state.api.remove(id)).then((ok) => ok && this.close());
+    void this.state.queue({ kind: 'remove', id }).then((ok) => ok && this.close());
   }
 
   async pick(code: string): Promise<void> {
-    if (await this.state.run(() => this.state.api.category(this.txn().id, code, this.remember())))
+    if (await this.state.queue({ kind: 'category', id: this.txn().id, category: code, remember: this.remember() }))
       this.mode.set('view');
   }
 
   /** "Mark as…"; remember applies it to the merchant's other transactions, or for an EMI without a merchant to every debit of about this amount. */
   async mark(flow: TrackerFlow): Promise<void> {
-    if (await this.state.run(() => this.state.api.flow(this.txn().id, flow, this.remember() && (!!this.txn().merchant || flow === 'emi'))))
+    if (await this.state.queue({ kind: 'flow', id: this.txn().id, flow, remember: this.remember() && (!!this.txn().merchant || flow === 'emi') }))
       this.mode.set('view');
   }
 
   async save(request: TrackerTxnRequest): Promise<void> {
-    if (await this.state.run(() => this.state.api.edit(this.txn().id, request)))
+    if (await this.state.queue({ kind: 'edit', id: this.txn().id, request }))
       this.mode.set('view');
   }
 
   act(action: 'confirm' | 'ignore' | 'restore' | 'not-duplicate'): void {
-    void this.state.run(() => this.state.api.act(this.txn().id, action));
+    void this.state.queue({ kind: 'act', id: this.txn().id, action });
   }
 
   // #endregion

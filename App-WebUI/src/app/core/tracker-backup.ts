@@ -4,6 +4,9 @@ import { TrackerBackup, TrackerImportSms } from './models/tracker.model';
 /** How many messages one import call carries (Tracker:Limits:MaxImportBatch of the API). */
 export const TRACKER_IMPORT_BATCH = 200;
 
+/** How many changes one sync call carries (Tracker:Limits:MaxSyncOps of the API). */
+export const TRACKER_SYNC_OPS = 500;
+
 /**
  * A message of SMS Backup & Restore: <sms address="AD-HDFCBK" date="1730876400000" type="1" body="…" />. Quoted values may hold ">". A value that holds a
  * double quote is written in single quotes (body='Paid to "Shop"'), so both quotes are read.
