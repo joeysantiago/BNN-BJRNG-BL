@@ -25,6 +25,8 @@ export class App {
   private readonly theme = inject(ThemeService);
   protected readonly i18n = inject(I18nService);
   private readonly cfg = inject(SettingsService);
+  /** The footer (About, Privacy, Terms, copyright) is for visitors and the login page; a logged-in user does not see it. Prerendered pages keep it for search engines. */
+  protected readonly signedIn = computed(() => !!this.auth.user());
 
   /** The Atrium HR app and Khataebook (its public page /khata and the app /khata/app) bring their own navigation, so the site header and footer are hidden there. */
   protected readonly bare = computed(() => /^\/(HR|khata)(\/|$|[?#])/.test(this.url()));

@@ -17,5 +17,8 @@ export const FEATURE_APPS: string[] = [];
 /** The settings each app brings to Settings > General (its own section there), loaded lazily. Each feature branch lists its own; shared lists none. */
 export const FEATURE_SETTINGS: FeaturePanel[] = [];
 
+/** The fields each app adds to the Profile page's "Your details" card (Tracker: the names and mobile numbers banks write), loaded lazily. Each feature branch lists its own; shared lists none. */
+export const FEATURE_PROFILE_DETAILS: FeaturePanel[] = [];
+
 /** The parts each app brings to the Profile page (for example deleting the data a user keeps in that app), loaded lazily. Each feature branch lists its own; shared lists none. */
 export const FEATURE_PROFILE: FeaturePanel[] = [];
