@@ -28,6 +28,9 @@
               <span class="sdot"></span><span class="slbl">{{ i18n.t('tracker.state.' + d.tracking.state) }}</span>
             </a>
           }
+          <button type="button" class="btn ghost icon badge-dot" [class.spin]="state.syncing()" [disabled]="state.syncing() || !state.data()" [attr.aria-label]="i18n.t('tracker.sync.aria', { n: state.waiting() })" [attr.title]="i18n.t('tracker.sync')" (click)="sync()">
+            <svg stIco="sync"></svg>@if (state.waiting()) {<b>{{ state.waiting() > 99 ? '99+' : state.waiting() }}</b>}
+          </button>
           <a class="btn ghost icon badge-dot" routerLink="/tracker/app/alerts" [attr.aria-label]="i18n.t('tracker.alerts.bell', { n: state.unread() })">
             <svg stIco="bell"></svg>@if (state.unread()) {<b>{{ state.unread() > 9 ? '9+' : state.unread() }}</b>}
           </a>

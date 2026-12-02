@@ -3,14 +3,13 @@ import { I18nService } from '../../../core/i18n.service';
 import { ChoiceGroup } from '../../../shared/choice-group';
 import { TRACKER_ALERT_TYPES } from '../../../core/tracker-meta';
 import { ChoiceOption } from '../../../shared/models/choice.model';
-import { TrackerApiService } from '../../../core/tracker-api.service';
 import { TrackerStateService } from '../../../core/tracker-state.service';
 import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
 import { TrackerAlertType, TrackerNotice, TrackerSettings } from '../../../core/models/tracker.model';
 
 /**
  * Tracker's part of Settings > General (FEATURE_SETTINGS), for a user who may open Tracker: what happens to a new SMS transaction (review
- * everything, smart, approve all, and how sure "smart" must be) and which alerts arrive. Each change saves at once (PUT /tracker/settings).
+ * everything, smart, approve all, and how sure "smart" must be) and which alerts arrive. Each change is saved on the device at once and reaches the account at the next sync.
  * The link to Khataebook (post confirmed transactions to a Khata book) comes in phase 3 of the plan.
  */
 @Component({
@@ -22,7 +21,6 @@ import { TrackerAlertType, TrackerNotice, TrackerSettings } from '../../../core/
 
 export class TrackerSettingsPanel {
   protected readonly i18n = inject(I18nService);
-  private readonly api = inject(TrackerApiService);
   protected readonly alertTypes = TRACKER_ALERT_TYPES;
   private readonly state = inject(TrackerStateService);
   protected readonly thresholds = [60, 70, 75, 80, 85, 90, 95];
@@ -49,13 +47,10 @@ export class TrackerSettingsPanel {
     if (!current)
       return;
     this.notice.set(null);
-    try {
-      const res = await this.api.saveSettings({ ...current, [key]: value });
-      this.settings.set(res.data.settings);
-      this.state.data.set(res.data);
-      this.notice.set({ text: res.text, error: false });
-    } catch (e) {
-      this.notice.set({ text: (e as Error).message, error: true });
+    const settings = { ...current, [key]: value };
+    if (await this.state.queue({ kind: 'settings', settings })) {
+      this.settings.set(settings);
+      this.notice.set({ text: this.i18n.t('tracker.local'), error: false });
     }
   }
 
@@ -64,11 +59,13 @@ export class TrackerSettingsPanel {
   // #region Private Methods
 
   private async load(): Promise<void> {
-    try {
-      this.settings.set((await this.api.state()).settings);
-    } catch (e) {
-      this.notice.set({ text: (e as Error).message, error: true });
-    }
+    if (!this.state.data())
+      await this.state.load();
+    const settings = this.state.data()?.settings;
+    if (settings)
+      this.settings.set(settings);
+    else
+      this.notice.set({ text: this.i18n.t('tracker.loadFailed'), error: true });
   }
 
   // #endregion

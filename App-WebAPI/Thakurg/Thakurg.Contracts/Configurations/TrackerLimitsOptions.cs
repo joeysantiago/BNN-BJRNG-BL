@@ -7,7 +7,7 @@ namespace Thakurg.Contracts.Configurations;
 // after a debit a credit from the same merchant is its refund; RecurringMinMonths and RecurringDayWindow: a debit of the same amount in at least that many
 // months, about a month apart (30 days, give or take the window), is a recurring payment (an EMI, or a subscription at a known merchant). EmiMinMinor:
 // the smallest amount (paise) that can be a loan's EMI; a smaller payment, or a round one (whole hundreds of rupees), is never taken for an EMI by itself.
-// EmiMinMonths: in how many months a payment the SMS does not call an EMI (a NEFT, a card's bill) must come back before it is taken for one.
+// MaxSyncOps: how many changes one sync (POST api/tracker/sync) may carry. EmiMinMonths: in how many months a payment the SMS does not call an EMI (a NEFT, a card's bill) must come back before it is taken for one.
 public class TrackerLimitsOptions
 {
     public int PairHours { get; set; }
@@ -15,6 +15,8 @@ public class TrackerLimitsOptions
     public int MaxAlerts { get; set; }
 
     public int OwnEntries { get; set; }
+
+    public int MaxSyncOps { get; set; }
 
     public int NoteLength { get; set; }
 

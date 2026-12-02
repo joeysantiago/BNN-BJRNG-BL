@@ -67,7 +67,7 @@ export class TrackerCards {
   }
 
   async save(a: TrackerAccount): Promise<void> {
-    if (await this.state.run(() => this.state.api.label(a.id, this.draft().trim() || null)))
+    if (await this.state.queue({ kind: 'label', id: a.id, label: this.draft().trim() || null }))
       this.editing.set(null);
   }
 

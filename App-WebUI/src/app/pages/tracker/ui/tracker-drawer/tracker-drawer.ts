@@ -75,27 +75,27 @@ export class TrackerDrawer {
       return;
     }
     const id = this.txn().id;
-    void this.state.run(() => this.state.api.remove(id)).then((ok) => ok && this.close());
+    void this.state.queue({ kind: 'remove', id }).then((ok) => ok && this.close());
   }
 
   async pick(code: string): Promise<void> {
-    if (await this.state.run(() => this.state.api.category(this.txn().id, code, this.remember())))
+    if (await this.state.queue({ kind: 'category', id: this.txn().id, category: code, remember: this.remember() }))
       this.mode.set('view');
   }
 
   /** "Mark as…"; remember applies it to the merchant's other transactions, or for an EMI without a merchant to every debit of about this amount. */
   async mark(flow: TrackerFlow): Promise<void> {
-    if (await this.state.run(() => this.state.api.flow(this.txn().id, flow, this.remember() && (!!this.txn().merchant || flow === 'emi'))))
+    if (await this.state.queue({ kind: 'flow', id: this.txn().id, flow, remember: this.remember() && (!!this.txn().merchant || flow === 'emi') }))
       this.mode.set('view');
   }
 
   async save(request: TrackerTxnRequest): Promise<void> {
-    if (await this.state.run(() => this.state.api.edit(this.txn().id, request)))
+    if (await this.state.queue({ kind: 'edit', id: this.txn().id, request }))
       this.mode.set('view');
   }
 
   act(action: 'confirm' | 'ignore' | 'restore' | 'not-duplicate'): void {
-    void this.state.run(() => this.state.api.act(this.txn().id, action));
+    void this.state.queue({ kind: 'act', id: this.txn().id, action });
   }
 
   // #endregion

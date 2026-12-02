@@ -42,7 +42,7 @@ export class TrackerDetails {
 
   async save(): Promise<void> {
     const split = (text: string) => text.split(',').map((v) => v.trim()).filter((v) => v.length > 0);
-    if (await this.state.run(() => this.state.api.saveDetails({ names: split(this.names()), mobiles: split(this.mobiles()) })))
+    if (await this.state.queue({ kind: 'details', owner: { names: split(this.names()), mobiles: split(this.mobiles()) } }))
       this.done.emit();
   }
 

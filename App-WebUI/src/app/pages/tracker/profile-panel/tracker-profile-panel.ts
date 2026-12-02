@@ -52,7 +52,7 @@ export class TrackerProfilePanel {
     this.sure.set(null);
     await this.work(async () => {
       const res = what === 'texts' ? await this.api.deleteSmsTexts() : await this.api.deleteAll();
-      this.state.data.set(res.data);
+      await this.state.adopt(res.data, what === 'all');
       this.withText.set(res.data.txns.filter((t) => t.sms).length);
       return res.text;
     });
@@ -63,13 +63,13 @@ export class TrackerProfilePanel {
   // #region Private Methods
 
   private async load(): Promise<void> {
-    try {
-      const data = await this.api.state();
-      this.state.data.set(data);
+    if (!this.state.data())
+      await this.state.load();
+    const data = this.state.data();
+    if (data)
       this.withText.set(data.txns.filter((t) => t.sms).length);
-    } catch (e) {
-      this.notice.set({ text: (e as Error).message, error: true });
-    }
+    else
+      this.notice.set({ text: this.i18n.t('tracker.loadFailed'), error: true });
   }
 
   private async work(job: () => Promise<string>): Promise<void> {

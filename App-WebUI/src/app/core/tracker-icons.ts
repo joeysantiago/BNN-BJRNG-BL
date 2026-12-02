@@ -18,6 +18,7 @@ export const TRACKER_ICONS: Record<TrackerIconName, TrackerIconShape[]> = {
   shield: [{ tag: 'path', d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' }, { tag: 'path', d: 'm9 12 2 2 4-4' }],
   trash: [{ tag: 'path', d: 'M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6' }],
   edit: [{ tag: 'path', d: 'M12 20h9' }, { tag: 'path', d: 'M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z' }],
+  sync: [{ tag: 'path', d: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5' }],
   download: [{ tag: 'path', d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3' }],
   zap: [{ tag: 'path', d: 'M13 2 3 14h9l-1 8 10-12h-9z' }],
   trend: [{ tag: 'path', d: 'm22 7-8.5 8.5-5-5L2 17' }, { tag: 'path', d: 'M16 7h6v6' }],

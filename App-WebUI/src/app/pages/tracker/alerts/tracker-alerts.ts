@@ -23,7 +23,7 @@ export class TrackerAlerts {
   // #region Public Methods
 
   readAll(): void {
-    void this.state.run(() => this.state.api.readAlerts());
+    void this.state.queue({ kind: 'alerts-read' });
   }
 
   /** Just now, minutes or hours ago, or the date. */

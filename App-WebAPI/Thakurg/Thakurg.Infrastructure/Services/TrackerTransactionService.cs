@@ -134,7 +134,7 @@ public class TrackerTransactionService : ITrackerTransactionService
                 result.Skipped++;
             else if (await _repository.HasSmsAsync(user.Id, Hash(body), receivedAt, cancellationToken))
                 result.Already++;
-            else if (await ProcessAsync(user, message.Sender?.Trim() ?? string.Empty, body, receivedAt, false, cancellationToken) is { } read)
+            else if (await ProcessAsync(user, string.IsNullOrWhiteSpace(message.Sender) ? GuessSender(body) : message.Sender.Trim(), body, receivedAt, false, cancellationToken) is { } read)
             {
                 Count(result, read.Outcome);
                 confirmations += read.Confirmation ? 1 : 0;

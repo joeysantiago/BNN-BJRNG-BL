@@ -78,6 +78,12 @@ export class TrackerShell implements OnDestroy {
     this.pwa.leave();
   }
 
+  /** The Sync button: saves what the phone caught, then sends every change and bank SMS saved on the device in one call. The only way the database is used. */
+  async sync(): Promise<void> {
+    await this.phone.collect();
+    await this.state.sync();
+  }
+
   /** The rail link or bottom tab of the screen that is open. */
   current(path: string): string | null {
     const screen = path.replace(/^\/tracker\/app\/?/, '');

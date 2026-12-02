@@ -1,8 +1,12 @@
+import { applyOp } from './tracker-local';
+import { AuthService } from './auth.service';
 import { I18nService } from './i18n.service';
 import { TRACKER_CATEGORIES } from './tracker-meta';
 import { TrackerApiService } from './tracker-api.service';
+import { trackerLoad, trackerSave } from './tracker-store';
+import { TRACKER_IMPORT_BATCH, TRACKER_SYNC_OPS } from './tracker-backup';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { TrackerData, TrackerDay, TrackerFilter, TrackerFlow, TrackerMonth, TrackerPeriod, TrackerSlice, TrackerTotals, TrackerTxn } from './models/tracker.model';
+import { TrackerCache, TrackerData, TrackerDay, TrackerFilter, TrackerFlow, TrackerImportSms, TrackerMonth, TrackerOp, TrackerOutbox, TrackerPeriod, TrackerSlice, TrackerTotals, TrackerTxn } from './models/tracker.model';
 
 const DAY = 864e5;
 
@@ -11,10 +15,12 @@ const SPENDING: readonly TrackerFlow[] = ['spend', 'cardSpend', 'emi'];
 const REFUNDS: readonly TrackerFlow[] = ['refund', 'cardRefund'];
 
 /**
- * What Tracker shows: the data of GET /tracker/state, the open filter, search, transaction and Add sheet, the toasts, and every number the
+ * What Tracker shows: the copy of the data kept on this device, the open filter, search, transaction and Add sheet, the toasts, and every number the
  * dashboard draws (worked out here from the transactions, as the prototype did). Every list is a computed signal, so a change shows everywhere at once.
  * The numbers are of the chosen period (a month or a year, the current month at first) and follow each transaction's flow: spending is what was
  * bought (bank and card spends and EMIs, less refunds); money out of the bank adds the card bills paid; self transfers and the card's payments count nowhere.
+ * The database is not used on every tap. Every change is applied to the copy on this device and saved in the outbox together with the bank SMS the phone caught;
+ * sync() (the Sync button) sends them all in one call and takes the whole data back. Only the first visit, when the device has no copy yet, loads from the server.
  */
 @Injectable({ providedIn: 'root' })
 
@@ -22,10 +28,15 @@ export class TrackerStateService {
   private toastId = 0;
   readonly search = signal('');
   readonly busy = signal(false);
+  readonly syncing = signal(false);
   readonly failed = signal(false);
   readonly addOpen = signal(false);
   readonly api = inject(TrackerApiService);
   private readonly i18n = inject(I18nService);
+  private readonly auth = inject(AuthService);
+  readonly outbox = signal<TrackerOutbox>({ ops: [], messages: [] });
+  /** How many changes and bank SMS wait on this device for the next sync. */
+  readonly waiting = computed(() => this.outbox().ops.length + this.outbox().messages.length);
   readonly open = signal<number | null>(null);
   readonly filter = signal<TrackerFilter>('all');
   readonly data = signal<TrackerData | null>(null);
@@ -183,12 +194,95 @@ export class TrackerStateService {
     this.toasts.update((list) => list.filter((t) => t.id !== id));
   }
 
+  /** The copy on this device; only when there is none (the first visit) is the data loaded from the server, once. */
   async load(): Promise<void> {
     this.failed.set(false);
+    const cache = await trackerLoad<TrackerCache>(this.key());
+    if (cache?.data) {
+      this.outbox.set(cache.outbox);
+      this.data.set(cache.data);
+      return;
+    }
     try {
       this.data.set(await this.api.state());
+      await this.save();
     } catch {
       this.failed.set(true);
+    }
+  }
+
+  /** Takes data the server sent outside a sync (after a delete in Profile); the changes still waiting are applied on top of it, or dropped with `clear`. */
+  async adopt(data: TrackerData, clear: boolean): Promise<void> {
+    if (clear)
+      this.outbox.set({ ops: [], messages: [] });
+    this.data.set(this.outbox().ops.reduce((d, op) => applyOp(d, op, new Date().toISOString()), data));
+    await this.save();
+  }
+
+  /**
+   * Saves one change on this device and shows it at once; nothing is sent until Sync. Removing a transaction that was only added here (it has a temporary id) just
+   * takes it back out of the outbox. Resolves false when there is no data yet or a sync is running.
+   */
+  async queue(op: TrackerOp): Promise<boolean> {
+    const data = this.data();
+    if (!data || this.syncing()) {
+      if (this.syncing())
+        this.toast(this.i18n.t('tracker.syncing'), true);
+      return false;
+    }
+    const next = op.kind === 'add' ? { ...op, tempId: this.tempId() } : op;
+    const dropped = op.kind === 'remove' && (op.id ?? 0) < 0;
+    this.outbox.update((o) => ({ ...o, ops: dropped ? o.ops.filter((x) => x.tempId !== op.id && x.id !== op.id) : [...o.ops, next] }));
+    this.data.set(applyOp(data, next, new Date().toISOString()));
+    await this.save();
+    this.toast(this.i18n.t('tracker.local'));
+    return true;
+  }
+
+  /** Saves bank SMS (from the phone, a pasted text or a backup file) on this device to be read at the next sync; one already waiting is not added twice. */
+  async queueMessages(messages: TrackerImportSms[]): Promise<number> {
+    const key = (m: TrackerImportSms) => `${m.sender}|${m.receivedAt}|${m.body}`;
+    const waiting = new Set(this.outbox().messages.map(key));
+    const fresh = messages.filter((m) => !waiting.has(key(m)) && waiting.add(key(m)));
+    if (fresh.length) {
+      this.outbox.update((o) => ({ ...o, messages: [...o.messages, ...fresh] }));
+      await this.save();
+    }
+    return fresh.length;
+  }
+
+  /**
+   * Sync: the one time the database is used for what was done on this device. Every waiting change and bank SMS goes up together (in as few calls as the limits
+   * allow, one wake of the database), the whole data comes back, and what is left waiting is applied on top of it. A failed call keeps everything for the next try.
+   */
+  async sync(): Promise<boolean> {
+    if (this.syncing())
+      return false;
+    this.syncing.set(true);
+    this.failed.set(false);
+    const total = { applied: 0, failed: 0, created: 0 };
+    try {
+      do {
+        const { ops, messages } = this.outbox();
+        const sent = { ops: ops.slice(0, TRACKER_SYNC_OPS), messages: messages.slice(0, TRACKER_IMPORT_BATCH) };
+        const res = await this.api.sync(sent.ops, sent.messages);
+        total.applied += res.applied;
+        total.failed += res.failed;
+        total.created += res.import.created;
+        const rest = { ops: ops.slice(sent.ops.length), messages: this.outbox().messages.slice(sent.messages.length) };
+        this.outbox.set(rest);
+        this.data.set(rest.ops.reduce((d, op) => applyOp(d, op, new Date().toISOString()), res.state));
+        await this.save();
+      } while (this.waiting() > 0);
+      if ((this.open() ?? 0) < 0)
+        this.open.set(null);
+      this.toast(this.i18n.t('tracker.synced', { n: total.applied + total.created, failed: total.failed }), total.failed > 0);
+      return true;
+    } catch (e) {
+      this.toast((e as Error).message, true);
+      return false;
+    } finally {
+      this.syncing.set(false);
     }
   }
 
@@ -247,25 +341,23 @@ export class TrackerStateService {
     setTimeout(() => this.dismiss(id), error ? 7000 : 4000);
   }
 
-  /** Runs a change, shows its message and takes the new data; a refusal shows the server's message. Resolves true when it worked. */
-  async run(call: () => Promise<{ text: string; data: TrackerData }>): Promise<boolean> {
-    this.busy.set(true);
-    try {
-      const res = await call();
-      this.data.set(res.data);
-      this.toast(res.text);
-      return true;
-    } catch (e) {
-      this.toast((e as Error).message, true);
-      return false;
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
   // #endregion
 
   // #region Private Methods
+
+  /** Where this device keeps this account's copy. */
+  private key(): string {
+    return `tracker-${this.auth.user()?.id ?? 0}`;
+  }
+
+  /** The next temporary (negative) id for a transaction added here; the server gives it its own id at the sync. */
+  private tempId(): number {
+    return Math.min(0, ...this.outbox().ops.map((o) => o.tempId ?? 0)) - 1;
+  }
+
+  private async save(): Promise<void> {
+    await trackerSave(this.key(), { outbox: this.outbox(), data: this.data() } satisfies TrackerCache);
+  }
 
   private passes(t: TrackerTxn, f: TrackerFilter): boolean {
     const counted = t.status !== 'ignored' && t.status !== 'duplicate';

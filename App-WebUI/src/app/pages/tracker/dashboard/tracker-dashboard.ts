@@ -76,11 +76,11 @@ export class TrackerDashboard {
   }
 
   ignore(id: number): void {
-    void this.state.run(() => this.state.api.act(id, 'ignore'));
+    void this.state.queue({ kind: 'act', id, action: 'ignore' });
   }
 
   confirm(id: number): void {
-    void this.state.run(() => this.state.api.act(id, 'confirm'));
+    void this.state.queue({ kind: 'act', id, action: 'confirm' });
   }
 
   // #endregion
