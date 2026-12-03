@@ -1,6 +1,8 @@
 export const environment = {
   name: 'qa',
   apiBaseUrl: 'https://qa.thakurg.com/api',
+  // QA only: the Android app signs in by itself as a quick login user (AuthService.autoLogin). Never true outside QA.
+  autoQuickLogin: true,
   // Waiting times in milliseconds. A sleeping Azure SQL database (free offer) can take about a minute to wake up, so calls that reach it wait longer.
   timings: {
     authCallMs: 120000,

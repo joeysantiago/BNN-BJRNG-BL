@@ -233,6 +233,50 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.mt .drag-row {
+  cursor: grab;
+}
+
+.mt .drag-row:active {
+  cursor: grabbing;
+}
+
+.mt .drag-row {
+  position: relative;
+}
+
+.mt .drag-row.drag-over {
+  outline: 2px dashed var(--k-brand);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.mt .drag-row .grip {
+  display: none;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 28px;
+  align-items: center;
+  justify-content: center;
+  color: var(--k-muted, #94a3b8);
+  font-size: 18px;
+  letter-spacing: -4px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+@media (pointer: coarse) {
+  .mt .drag-row .grip {
+    display: flex;
+  }
+
+  .mt .drag-row .t-side {
+    margin-inline-end: 24px;
+  }
+}
+
 .mt .ghead {
   display: flex;
   align-items: center;

@@ -17,6 +17,9 @@ const DEVICE_KEY = 'thakurg-device';
 const REFRESH_LOCK = 'thakurg-refresh';
 /** The Android app keeps the refresh token here: its WebView may drop the cross-site refresh cookie, which logged the user out at every start. */
 const NATIVE_TOKEN_KEY = 'thakurg-rt';
+/** The quick login user the Android app last used, and the mark that the user logged out on purpose (no automatic login until they sign in again). */
+const QUICK_KEY = 'thakurg-quick';
+const NO_AUTO_KEY = 'thakurg-no-auto';
 
 /**
  * The common login of the whole site (e-mail and password). The access token lives in memory only; the refresh token is an HttpOnly cookie
@@ -85,6 +88,7 @@ export class AuthService {
   /** Ends the session on the server and in every open tab. A tab on a page that needs the login goes to the login page. */
   async logout(): Promise<string> {
     const text = await this.api.message('POST', '/auth/logout', this.init(), TIMEOUT).catch(() => '');
+    this.mark(NO_AUTO_KEY, '1');
     this.clear();
     this.post({ type: 'logout' });
     this.leaveGuardedPage();
@@ -158,8 +162,21 @@ export class AuthService {
     return res.message ?? '';
   }
 
+  /**
+   * The QA button of the login page (environment.autoQuickLogin, so QA only): one tap logs in as the quick login user used last, or the first one listed in
+   * Settings > General. Same server call as the quick login buttons; null when no quick login user is listed.
+   */
+  async qaLogin(): Promise<AuthUser | null> {
+    if (!environment.autoQuickLogin)
+      return null;
+    const users = await this.quickLogins();
+    const pick = users.find((u) => String(u.id) === this.mark(QUICK_KEY)) ?? users[0];
+    return pick ? this.quickLogin(pick.id) : null;
+  }
+
   /** Logs in as one of the quick login users; the server starts the session, so no password is typed or sent. */
   async quickLogin(id: number): Promise<AuthUser> {
+    this.mark(QUICK_KEY, String(id));
     return this.signIn(await this.api.send<AuthResult>('POST', `/auth/quick-logins/${id}/login`, this.init(), TIMEOUT));
   }
 
@@ -285,7 +302,38 @@ export class AuthService {
   }
 
   private async start(): Promise<boolean> {
-    return (await this.askOtherTabs()) || this.refresh();
+    return (await this.askOtherTabs()) || (await this.refresh()) || this.autoLogin();
+  }
+
+  /**
+   * QA only (environment.autoQuickLogin, set in environment.qa.ts) and only inside the Android app: when there is no session to restore, signs in as the
+   * quick login user the app used last (or the first one the super admin listed in Settings > General), so the tester does not log in again. It uses the
+   * same server call as the login page's quick login buttons, so it opens nothing new: a site with no quick login users, any browser, and any build other
+   * than QA never log in by themselves. Logging out on purpose stops it until the user signs in again.
+   */
+  private async autoLogin(): Promise<boolean> {
+    if (!environment.autoQuickLogin || !isNativeApp() || this.mark(NO_AUTO_KEY))
+      return false;
+    try {
+      return !!(await this.qaLogin());
+    } catch {
+      return false;
+    }
+  }
+
+  /** Reads (or with a value, writes; with null, removes) a small mark kept on the device; null when storage is not available. */
+  private mark(key: string, value?: string | null): string | null {
+    try {
+      if (value === undefined)
+        return localStorage.getItem(key);
+      if (value === null)
+        localStorage.removeItem(key);
+      else
+        localStorage.setItem(key, value);
+      return value;
+    } catch {
+      return null;
+    }
   }
 
   private apply(result: AuthResult): void {
@@ -308,7 +356,7 @@ export class AuthService {
 
   /** After a 401: refresh once. When that fails the session is over in every tab. */
   private async recover(): Promise<boolean> {
-    if (await this.refresh())
+    if ((await this.refresh()) || (await this.autoLogin()))
       return true;
     if (this.user()) {
       this.clear();
@@ -331,6 +379,7 @@ export class AuthService {
 
   /** A login or sign-up: the account's language becomes the site language. */
   private signIn(result: AuthResult): AuthUser {
+    this.mark(NO_AUTO_KEY, null);
     this.apply(result);
     this.signedInHere.set(true);
     const lang = result.user.language;

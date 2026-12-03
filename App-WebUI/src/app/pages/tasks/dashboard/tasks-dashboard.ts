@@ -3,7 +3,7 @@ import { TaskIcon } from '../ui/task-icon/task-icon';
 import { AuthService } from '../../../core/auth.service';
 import { I18nService } from '../../../core/i18n.service';
 import { TasksStateService } from '../../../core/tasks-state.service';
-import { TaskRequest, TaskTab } from '../../../core/models/tasks.model';
+import { TaskGroup, TaskRequest, TaskTab } from '../../../core/models/tasks.model';
 import { formatYmd, isDone, monthLabel } from '../../../core/tasks-dates';
 import { Component, ViewEncapsulation, computed, inject, signal } from '@angular/core';
 
@@ -23,7 +23,9 @@ import { Component, ViewEncapsulation, computed, inject, signal } from '@angular
 export class TasksDashboard {
   /** The menu the pointer opened (hover); the click that follows keeps it open instead of closing it. */
   private hovered = false;
+  private drag: { group: string; index: number } | null = null;
   protected readonly quick = signal('');
+  protected readonly over = signal<string | null>(null);
   protected readonly formatYmd = formatYmd;
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18nService);
@@ -74,6 +76,65 @@ export class TasksDashboard {
     this.state.tab.set('active');
     this.state.scope.set('overdue');
     this.state.stopSelecting();
+  }
+
+  dragStart(event: DragEvent, group: string, index: number): void {
+    this.drag = { group, index };
+    event.dataTransfer?.setData('text/plain', String(index));
+    if (event.dataTransfer)
+      event.dataTransfer.effectAllowed = 'move';
+  }
+
+  dragOver(event: DragEvent, group: string): void {
+    if (this.drag?.group === group)
+      event.preventDefault();
+  }
+
+  /** Drops the dragged task onto another task of the same group; the order is kept on this device. */
+  drop(event: DragEvent, group: TaskGroup, index: number): void {
+    event.preventDefault();
+    if (this.drag?.group === group.key)
+      this.state.reorder(group.tasks, this.drag.index, index);
+    this.drag = null;
+  }
+
+  dragEnd(): void {
+    this.drag = null;
+    this.over.set(null);
+  }
+
+  /** Touch: the grip at the card's edge starts the drag (the rest of the card still scrolls the page). */
+  touchStart(event: PointerEvent, group: string, index: number): void {
+    if (event.pointerType === 'mouse')
+      return;
+    this.drag = { group, index };
+    (event.target as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  touchMove(event: PointerEvent): void {
+    if (!this.drag)
+      return;
+    this.over.set(this.rowAt(event)?.key ?? null);
+    if (event.clientY < 80)
+      window.scrollBy(0, -12);
+    else if (event.clientY > window.innerHeight - 80)
+      window.scrollBy(0, 12);
+  }
+
+  touchEnd(event: PointerEvent, group: TaskGroup): void {
+    const row = this.drag ? this.rowAt(event) : null;
+    if (this.drag && row?.group === group.key && row.group === this.drag.group)
+      this.state.reorder(group.tasks, this.drag.index, row.index);
+    this.dragEnd();
+  }
+
+  private rowAt(event: PointerEvent): { group: string; index: number; key: string } | null {
+    const el = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.drag-row');
+    if (!el)
+      return null;
+    const group = el.dataset['group'] ?? '';
+    const index = Number(el.dataset['index']);
+    return { group, index, key: group + ':' + index };
   }
 
   month(ym: string): string {
