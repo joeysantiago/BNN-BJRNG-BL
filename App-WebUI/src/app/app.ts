@@ -1,4 +1,5 @@
 import { filter, map } from 'rxjs';
+import { ownApp } from './core/apps';
 import { pageFeature } from './core/features';
 import { AuthService } from './core/auth.service';
 import { I18nService } from './core/i18n.service';
@@ -46,7 +47,8 @@ export class App {
     // A page that is switched off in the settings master table or on the /config page shows "page not found".
     effect(() => {
       const feature = pageFeature(this.url());
-      if (feature && !this.cfg.on(feature))
+      // A one-app Android app (/apps/<code>/) is built for that app alone, so the site's switch for its own page does not close it.
+      if (feature && feature !== `page.${ownApp()}` && !this.cfg.on(feature))
         void this.router.navigateByUrl('/disabled', { replaceUrl: true });
     });
 
