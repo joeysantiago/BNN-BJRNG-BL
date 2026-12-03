@@ -14,6 +14,8 @@ const CHANNEL = 'thakurg-auth';
 const RENEW_BEFORE_MS = environment.timings.renewBeforeMs;
 const DEVICE_KEY = 'thakurg-device';
 const REFRESH_LOCK = 'thakurg-refresh';
+/** The quick login user last used (the QA button logs in as this one again). */
+const QUICK_KEY = 'thakurg-quick';
 
 /**
  * The common login of the whole site (e-mail and password). The access token lives in memory only; the refresh token is an HttpOnly cookie
@@ -155,8 +157,21 @@ export class AuthService {
     return res.message ?? '';
   }
 
+  /**
+   * The QA button of the login page (environment.autoQuickLogin, so QA only): one tap logs in as the quick login user used last, or the first one listed in
+   * Settings > General. Same server call as the quick login buttons; null when no quick login user is listed.
+   */
+  async qaLogin(): Promise<AuthUser | null> {
+    if (!environment.autoQuickLogin)
+      return null;
+    const users = await this.quickLogins();
+    const pick = users.find((u) => String(u.id) === this.mark(QUICK_KEY)) ?? users[0];
+    return pick ? this.quickLogin(pick.id) : null;
+  }
+
   /** Logs in as one of the quick login users; the server starts the session, so no password is typed or sent. */
   async quickLogin(id: number): Promise<AuthUser> {
+    this.mark(QUICK_KEY, String(id));
     return this.signIn(await this.api.send<AuthResult>('POST', `/auth/quick-logins/${id}/login`, this.init(), TIMEOUT));
   }
 
@@ -273,6 +288,18 @@ export class AuthService {
 
   private async start(): Promise<boolean> {
     return (await this.askOtherTabs()) || this.refresh();
+  }
+
+  /** Reads (or with a value, writes) a small mark kept on the device; null when storage is not available. */
+  private mark(key: string, value?: string): string | null {
+    try {
+      if (value === undefined)
+        return localStorage.getItem(key);
+      localStorage.setItem(key, value);
+      return value;
+    } catch {
+      return null;
+    }
   }
 
   private apply(result: AuthResult): void {

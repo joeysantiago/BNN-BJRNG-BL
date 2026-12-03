@@ -57,6 +57,7 @@ export class AuthPage implements OnDestroy {
   private timer: ReturnType<typeof setInterval> | undefined;
   /** The users a super admin shows on the login page (Settings > General): e-mails only, a tap logs in as them on the server. */
   protected readonly quickLogins = signal<QuickLogin[]>([]);
+  protected readonly qaOn = environment.autoQuickLogin;
   private readonly signup = signal<SignupDetails | null>(null);
   protected readonly signupStep = signal<SignupStep>('details');
   protected readonly next = safeNext(this.route.snapshot.queryParamMap.get('next'));
@@ -168,6 +169,18 @@ export class AuthPage implements OnDestroy {
     await this.attempt(async () => {
       await this.auth.otpVerify(this.channel(), this.destination(), code.trim(), app);
       this.go();
+    });
+  }
+
+  /** QA only: one tap logs in as the last (or first) quick login user, apart from the login form. */
+  async qaTap(): Promise<void> {
+    if (this.busy())
+      return;
+    await this.attempt(async () => {
+      if (await this.auth.qaLogin())
+        this.go();
+      else
+        this.error.set(this.i18n.t('auth.qa.none'));
     });
   }
 

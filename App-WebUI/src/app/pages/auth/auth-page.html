@@ -71,6 +71,11 @@
           <p class="err" role="alert">{{ error() }}</p>
         }
       </form>
+      @if (mode === 'login' && qaOn) {
+        <div class="qa">
+          <button type="button" class="btn lg" [disabled]="busy()" (click)="qaTap()">{{ i18n.t(busy() ? 'auth.busy' : 'auth.qa.btn') }}</button>
+        </div>
+      }
       @if (mode === 'login' && quickLogins().length) {
         <div class="dev" role="group" aria-labelledby="auth-dev-h">
           <p id="auth-dev-h" class="hint">{{ i18n.t('auth.dev.h') }}</p>

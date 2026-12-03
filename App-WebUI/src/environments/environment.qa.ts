@@ -1,6 +1,8 @@
 export const environment = {
   name: 'qa',
   apiBaseUrl: 'https://thakurg-api-qa.azurewebsites.net/api',
+  // QA only: the login page shows a one-tap login button (AuthService.qaLogin). Never true outside QA.
+  autoQuickLogin: true,
   // Waiting times in milliseconds. A sleeping Azure SQL database (free offer) can take about a minute to wake up, so calls that reach it wait longer.
   timings: {
     authCallMs: 120000,

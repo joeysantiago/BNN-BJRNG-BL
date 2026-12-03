@@ -81,6 +81,15 @@ h1 {
   padding-block: 12px;
   font-weight: 700;
 }
+.qa {
+  display: grid;
+  margin-block-start: 16px;
+}
+
+.qa .btn {
+  min-height: 44px;
+}
+
 .dev {
   display: flex;
   flex-wrap: wrap;

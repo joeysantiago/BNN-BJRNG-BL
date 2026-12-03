@@ -7,6 +7,7 @@ import { TaskCategory, TaskChanges, TaskConfirm, TaskEditorState, TaskItem, Task
 
 const TICK_MS = 30000;
 const TOAST_MS = 4500;
+const ORDER_KEY = 'tasks-order';
 const NOTIFIED_KEY = 'tasks-notified';
 const BEFORE_MINUTES: Record<string, number> = { '0': 0, '15m': 15, '1h': 60, '1d': 1440 };
 
@@ -52,7 +53,12 @@ export class TasksStateService {
   readonly accepted = computed(() => this.shared().filter((s) => s.status === 'accepted'));
   readonly clock = computed(() => clockOf(this.moment(), this.settings()?.weekStart === 'sun'));
   readonly filtered = computed(() => this.tasks().filter((t) => this.passes(t, this.tab(), this.scope(), this.category())));
-  readonly groups = computed(() => groupTasks(sortTasks(this.filtered(), this.clock(), this.tab(), this.sort()), this.clock(), this.tab(), (key) => this.groupLabel(key)));
+  readonly order = signal<number[]>(this.readOrder());
+  readonly groups = computed(() => {
+    const rank = new Map(this.order().map((id, i) => [id, i]));
+    const groups = groupTasks(sortTasks(this.filtered(), this.clock(), this.tab(), this.sort()), this.clock(), this.tab(), (key) => this.groupLabel(key));
+    return groups.map((g) => (g.tasks.some((t) => rank.has(t.id)) ? { ...g, tasks: [...g.tasks].sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity)) } : g));
+  });
   readonly summary = computed<TaskSummary>(() => {
     const all = this.tasks();
     const clock = this.clock();
@@ -125,6 +131,21 @@ export class TasksStateService {
 
   pick(task: TaskItem): void {
     this.selected.update((s) => this.flip(s, task.id));
+  }
+
+  /** Drag and drop: moves the task at position `from` to position `to` inside one group and remembers the order on this device. */
+  reorder(tasks: readonly TaskItem[], from: number, to: number): void {
+    if (from === to || !tasks[from] || !tasks[to])
+      return;
+    const ids = tasks.map((t) => t.id);
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
+    const next = [...this.order().filter((id) => !ids.includes(id)), ...ids];
+    this.order.set(next);
+    try {
+      localStorage.setItem(ORDER_KEY, JSON.stringify(next));
+    } catch {
+      /* storage may be blocked */
+    }
   }
 
   /** Loads everything the app shows. Called when the app opens and after it is unlocked. */
@@ -436,6 +457,14 @@ export class TasksStateService {
     this.tasks.update((list) => [...list.filter((t) => !gone.has(t.id)), ...mine]);
     if (theirs.size)
       this.shared.update((list) => list.map((s) => (theirs.has(s.task.id) ? { ...s, task: theirs.get(s.task.id)! } : s)));
+  }
+
+  private readOrder(): number[] {
+    try {
+      return JSON.parse(localStorage.getItem(ORDER_KEY) ?? '[]') as number[];
+    } catch {
+      return [];
+    }
   }
 
   private readNotified(today: string): number[] {
