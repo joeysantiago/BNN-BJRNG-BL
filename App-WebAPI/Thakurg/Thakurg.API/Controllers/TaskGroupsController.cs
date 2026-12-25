@@ -34,6 +34,13 @@ public class TaskGroupsController : ControllerBase
         return Ok(ApiResponse<List<TaskGroupDto>>.SuccessResponse(await _groupService.GetAsync(HttpContext.TaskCaller(), cancellationToken)));
     }
 
+    // The existing accounts the admin can pick from in the invite box.
+    [HttpGet("{groupId:int}/candidates")]
+    public async Task<ActionResult<ApiResponse<List<TaskGroupCandidateDto>>>> Candidates(int groupId, CancellationToken cancellationToken)
+    {
+        return Ok(ApiResponse<List<TaskGroupCandidateDto>>.SuccessResponse(await _groupService.GetCandidatesAsync(HttpContext.TaskCaller(), groupId, cancellationToken)));
+    }
+
     [HttpDelete("{groupId:int}")]
     public async Task<ActionResult<ApiResponse<int>>> Delete(int groupId, CancellationToken cancellationToken)
     {

@@ -7,6 +7,8 @@ public interface ITaskGroupService
 {
     Task<List<TaskGroupDto>> GetAsync(TaskCallerDto caller, CancellationToken cancellationToken);
 
+    Task<List<TaskGroupCandidateDto>> GetCandidatesAsync(TaskCallerDto caller, int groupId, CancellationToken cancellationToken);
+
     Task<ServiceResultDto<int>> DeleteAsync(TaskCallerDto caller, int groupId, CancellationToken cancellationToken);
 
     Task<ServiceResultDto<int>> DeclineAsync(TaskCallerDto caller, int groupId, CancellationToken cancellationToken);

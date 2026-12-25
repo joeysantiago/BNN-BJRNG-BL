@@ -52,7 +52,12 @@
             }
             @if (g.role === 'admin') {
               <form class="grp-new" novalidate (submit)="send($event, g)">
-                <input class="in" name="invite" type="text" inputmode="email" autocomplete="off" maxlength="256" [attr.aria-label]="i18n.t('tasks.group.invite')" [placeholder]="i18n.t('tasks.group.invitePlaceholder')" [value]="invite()" (input)="invite.set($any($event.target).value)" />
+                <input class="in" name="invite" type="text" list="grp-people" inputmode="email" autocomplete="off" maxlength="256" [attr.aria-label]="i18n.t('tasks.group.invite')" [placeholder]="i18n.t('tasks.group.invitePlaceholder')" [value]="invite()" (input)="invite.set($any($event.target).value)" />
+                <datalist id="grp-people">
+                  @for (c of candidates(); track c.to) {
+                    <option [value]="c.to">{{ c.name }}</option>
+                  }
+                </datalist>
                 <input class="in grp-exp" name="expiry" type="datetime-local" [attr.aria-label]="i18n.t('tasks.expiry.label')" [value]="expiry()" (input)="expiry.set($any($event.target).value)" />
                 <button class="btn pri" [disabled]="busy()"><app-task-icon name="share" [size]="18" />{{ i18n.t('tasks.group.send') }}</button>
               </form>
