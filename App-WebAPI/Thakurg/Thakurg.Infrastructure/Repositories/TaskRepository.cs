@@ -7,7 +7,7 @@ using Thakurg.Domain.Entities;
 
 namespace Thakurg.Infrastructure.Repositories;
 
-// Every query is limited to the tasks of one user. Checklist lines and pictures are loaded with the task (only the live ones, in order).
+// Every query is limited to the tasks of one user (and, for group tasks, to the groups the caller is in). Checklist lines and pictures are loaded with the task (only the live ones, in order).
 public class TaskRepository : ITaskRepository
 {
     private readonly ICommonDbContext _dbContext;
@@ -28,6 +28,12 @@ public class TaskRepository : ITaskRepository
     {
         _dbContext.TaskItems.Add(task);
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    // An accepted member of a live group.
+    public Task<bool> IsGroupMemberAsync(int accountUserId, int groupId, CancellationToken cancellationToken)
+    {
+        return _dbContext.TaskGroupMembers.AsNoTracking().WhereActive().AnyAsync(m => m.GroupId == groupId && m.UserId == accountUserId && m.Status == TaskShareStatuses.Accepted && _dbContext.TaskGroups.WhereActive().Any(g => g.Id == m.GroupId), cancellationToken);
     }
 
     public Task<int> CountCategoriesAsync(int userId, CancellationToken cancellationToken)
@@ -54,6 +60,18 @@ public class TaskRepository : ITaskRepository
     public Task<TaskItem?> GetTaskAsync(int userId, int taskId, CancellationToken cancellationToken)
     {
         return GetTaskAsync(userId, taskId, false, cancellationToken);
+    }
+
+    // A live task of a group the account administers, whoever made it (the admin may delete any task of the group).
+    public Task<TaskItem?> GetGroupAdminTaskAsync(int accountUserId, int taskId, CancellationToken cancellationToken)
+    {
+        return WithDetails(_dbContext.TaskItems.WhereActive().Where(t => t.Id == taskId && t.GroupId != null && _dbContext.TaskGroupMembers.WhereActive().Any(m => m.GroupId == t.GroupId && m.UserId == accountUserId && m.Role == TaskGroupRoles.Admin && m.Status == TaskShareStatuses.Accepted) && _dbContext.TaskGroups.WhereActive().Any(g => g.Id == t.GroupId))).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    // The live tasks of the groups the account is in (accepted) that other people made (userId is the TaskUsers.Id of the caller, whose own tasks are read with GetTasksAsync).
+    public Task<List<TaskItem>> GetGroupTasksAsync(int accountUserId, int userId, CancellationToken cancellationToken)
+    {
+        return WithDetails(_dbContext.TaskItems.AsNoTracking().WhereActive().Where(t => t.UserId != userId && t.GroupId != null && _dbContext.TaskGroupMembers.WhereActive().Any(m => m.GroupId == t.GroupId && m.UserId == accountUserId && m.Status == TaskShareStatuses.Accepted) && _dbContext.TaskGroups.WhereActive().Any(g => g.Id == t.GroupId))).OrderBy(t => t.Id).ToListAsync(cancellationToken);
     }
 
     public Task<List<TaskCategory>> GetCategoriesAsync(int userId, CancellationToken cancellationToken)
@@ -131,9 +149,17 @@ public class TaskRepository : ITaskRepository
         return query.Include(t => t.ChecklistItems.Where(c => c.IsActive && !c.IsSoftDeleted && !c.IsDeleted).OrderBy(c => c.SortOrder).ThenBy(c => c.Id)).Include(t => t.Attachments.Where(a => a.IsActive && !a.IsSoftDeleted && !a.IsDeleted).OrderBy(a => a.SortOrder).ThenBy(a => a.Id)).AsSplitQuery();
     }
 
-    private Task<string?> AcceptedPermissionAsync(int accountUserId, int taskId, CancellationToken cancellationToken)
+    // The permission of an accepted share of the task, or edit for an accepted member of the group the task belongs to.
+    private async Task<string?> AcceptedPermissionAsync(int accountUserId, int taskId, CancellationToken cancellationToken)
     {
-        return _dbContext.TaskShares.AsNoTracking().WhereActive().Where(s => s.TaskId == taskId && s.UserId == accountUserId && s.Status == TaskShareStatuses.Accepted).Select(s => (string?)s.Permission).FirstOrDefaultAsync(cancellationToken);
+        var shared = await _dbContext.TaskShares.AsNoTracking().WhereActive().Where(s => s.TaskId == taskId && s.UserId == accountUserId && s.Status == TaskShareStatuses.Accepted).Select(s => (string?)s.Permission).FirstOrDefaultAsync(cancellationToken);
+
+        if (shared is not null)
+            return shared;
+
+        var groupId = await _dbContext.TaskItems.AsNoTracking().WhereActive().Where(t => t.Id == taskId).Select(t => t.GroupId).FirstOrDefaultAsync(cancellationToken);
+
+        return groupId is { } id && await IsGroupMemberAsync(accountUserId, id, cancellationToken) ? TaskSharePermissions.Edit : null;
     }
 
     #endregion

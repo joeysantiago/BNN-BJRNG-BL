@@ -16,6 +16,8 @@ public class TaskItem : BaseEntity
 
     public int RepeatEvery { get; set; }
 
+    public int? GroupId { get; set; }
+
     public int? CategoryId { get; set; }
 
     public DateOnly? DueDate { get; set; }

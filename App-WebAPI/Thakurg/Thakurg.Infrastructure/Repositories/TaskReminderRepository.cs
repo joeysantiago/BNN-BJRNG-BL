@@ -41,15 +41,15 @@ public class TaskReminderRepository : ITaskReminderRepository
                     join r in _dbContext.Roles on u.RoleId equals r.Id
                     where t.NotificationsEnabled && t.WhatsAppReminders && p.Mobile != null
                     where admins.Contains(r.Code) || _dbContext.UserAppAccess.WhereActive().Any(a => a.UserId == u.Id && _dbContext.Apps.WhereActive().Any(app => app.Id == a.AppId && app.Code == appCode))
-                    select new TaskReminderRecipientDto { UserId = t.Id, Mobile = p.Mobile!, Language = u.Language, TimeZone = t.TimeZone, ReminderTime = t.ReminderTime, RemindBefore = t.RemindBefore, OverdueReminders = t.OverdueReminders, UpcomingReminders = t.UpcomingReminders };
+                    select new TaskReminderRecipientDto { UserId = t.Id, AccountUserId = u.Id, Mobile = p.Mobile!, Language = u.Language, TimeZone = t.TimeZone, ReminderTime = t.ReminderTime, RemindBefore = t.RemindBefore, OverdueReminders = t.OverdueReminders, UpcomingReminders = t.UpcomingReminders };
 
         return query.AsNoTracking().ToListAsync(cancellationToken);
     }
 
-    // The "taskId:kind" pairs already sent (or tried) on that day.
-    public async Task<HashSet<string>> GetSentAsync(IReadOnlyCollection<int> taskIds, DateOnly forDate, CancellationToken cancellationToken)
+    // The "taskId:kind" pairs already sent (or tried) to that user (TaskUsers.Id) on that day.
+    public async Task<HashSet<string>> GetSentAsync(int userId, IReadOnlyCollection<int> taskIds, DateOnly forDate, CancellationToken cancellationToken)
     {
-        var rows = await _dbContext.TaskReminderLogs.AsNoTracking().WhereActive().Where(l => taskIds.Contains(l.TaskId) && l.ForDate == forDate).Select(l => new { l.TaskId, l.Kind }).ToListAsync(cancellationToken);
+        var rows = await _dbContext.TaskReminderLogs.AsNoTracking().WhereActive().Where(l => l.UserId == userId && taskIds.Contains(l.TaskId) && l.ForDate == forDate).Select(l => new { l.TaskId, l.Kind }).ToListAsync(cancellationToken);
 
         return rows.Select(r => $"{r.TaskId}:{r.Kind}").ToHashSet();
     }

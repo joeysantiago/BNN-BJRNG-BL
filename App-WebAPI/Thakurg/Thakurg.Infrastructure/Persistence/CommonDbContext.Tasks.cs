@@ -12,6 +12,8 @@ public partial class CommonDbContext
 
     public DbSet<TaskShare> TaskShares => Set<TaskShare>();
 
+    public DbSet<TaskGroup> TaskGroups => Set<TaskGroup>();
+
     public DbSet<TaskHistory> TaskHistory => Set<TaskHistory>();
 
     public DbSet<TaskCategory> TaskCategories => Set<TaskCategory>();
@@ -19,6 +21,8 @@ public partial class CommonDbContext
     public DbSet<TaskAttachment> TaskAttachments => Set<TaskAttachment>();
 
     public DbSet<TaskLockSession> TaskLockSessions => Set<TaskLockSession>();
+
+    public DbSet<TaskGroupMember> TaskGroupMembers => Set<TaskGroupMember>();
 
     public DbSet<TaskReminderLog> TaskReminderLogs => Set<TaskReminderLog>();
 
@@ -30,6 +34,8 @@ public partial class CommonDbContext
     {
         modelBuilder.Entity<TaskUser>().ToTable("TaskUsers");
         modelBuilder.Entity<TaskShare>().ToTable("TaskShares");
+        modelBuilder.Entity<TaskGroup>().ToTable("TaskGroups");
+        modelBuilder.Entity<TaskGroupMember>().ToTable("TaskGroupMembers");
         modelBuilder.Entity<TaskHistory>().ToTable("TaskHistory");
         modelBuilder.Entity<TaskCategory>().ToTable("TaskCategories");
         modelBuilder.Entity<TaskAttachment>().ToTable("TaskAttachments");
