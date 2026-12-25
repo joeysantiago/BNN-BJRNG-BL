@@ -1,4 +1,5 @@
 import { filter, map } from 'rxjs';
+import { ownApp } from './core/apps';
 import { pageFeature } from './core/features';
 import { AuthService } from './core/auth.service';
 import { I18nService } from './core/i18n.service';
@@ -25,8 +26,10 @@ export class App {
   private readonly theme = inject(ThemeService);
   protected readonly i18n = inject(I18nService);
   private readonly cfg = inject(SettingsService);
+  /** The footer (About, Privacy, Terms, copyright) is for visitors and the login page; a logged-in user does not see it. Prerendered pages keep it for search engines. */
+  protected readonly signedIn = computed(() => !!this.auth.user());
 
-  /** The Atrium HR app, SnapKhata (its public page /khata and the app /khata/app) and the SnapTracker app (/tracker/app) bring their own navigation, so the site header and footer are hidden there. */
+  /** The Atrium HR app, Khataebook (its public page /khata and the app /khata/app) and the Tracker app (/tracker/app) bring their own navigation, so the site header and footer are hidden there. */
   protected readonly bare = computed(() => /^\/(HR|khata|tracker\/app)(\/|$|[?#])/.test(this.url()));
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -42,7 +45,8 @@ export class App {
     // A page that is switched off in the settings master table or on the /config page shows "page not found".
     effect(() => {
       const feature = pageFeature(this.url());
-      if (feature && !this.cfg.on(feature))
+      // A one-app Android app (/apps/<code>/) is built for that app alone, so the site's switch for its own page does not close it.
+      if (feature && feature !== `page.${ownApp()}` && !this.cfg.on(feature))
         void this.router.navigateByUrl('/disabled', { replaceUrl: true });
     });
 
