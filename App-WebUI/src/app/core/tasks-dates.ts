@@ -103,6 +103,22 @@ export const monthLabel = (ym: string, locale: string): string => new Intl.DateT
 /** DD-MM-YYYY of a YYYY-MM-DD date (App-Document/date-format.md). */
 export const formatYmd = (s: string | null): string => (s ? `${s.slice(8, 10)}-${s.slice(5, 7)}-${s.slice(0, 4)}` : '');
 
+/** A moment from the server (UTC, with or without the Z) as a Date. */
+const moment = (iso: string): Date => new Date(/Z$|[+-]\d\d:\d\d$/i.test(iso) ? iso : iso + 'Z');
+
+/** True when a moment from the server (an expiry) has passed; false for none. */
+export const isExpired = (iso: string | null): boolean => !!iso && moment(iso).getTime() <= Date.now();
+
+/** The value of a datetime-local input (local YYYY-MM-DDTHH:mm) for a moment from the server; empty for none. */
+export const toInputValue = (iso: string | null): string => (iso ? `${ymd(moment(iso))}T${pad(moment(iso).getHours())}:${pad(moment(iso).getMinutes())}` : '');
+
+/** The UTC moment (ISO) of a datetime-local value in the local time of the user; null when the input is empty. */
+export const fromInputValue = (value: string): string | null => (value ? new Date(value).toISOString() : null);
+
+/** DD-MM-YYYY HH:mm in the local time of the user. */
+export const formatMoment = (iso: string | null): string => (iso ? `${formatYmd(ymd(moment(iso)))} ${pad(moment(iso).getHours())}:${pad(moment(iso).getMinutes())}` : '');
+
+
 /** The group key of a task in the list: its rank (for sorting) and its heading. Labels are filled in by the caller (i18n). */
 export const groupKey = (task: TaskItem, clock: TaskClock, tab: TaskTab): [number, string] => {
   if (isDone(task))

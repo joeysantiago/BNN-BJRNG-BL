@@ -187,12 +187,13 @@ export type TaskGroupRole = 'admin' | 'member';
 /** The dashboard: the user's own tasks, or the tasks others shared with them. */
 export type TaskView = 'mine' | 'shared';
 
-/** One person a task is shared with, as its owner sees it. sharedWith is the e-mail or mobile number the owner typed. */
+/** One person a task is shared with, as its owner sees it. sharedWith is the e-mail or mobile number the owner typed; expiresOn (UTC) is when their access ends, null for never. */
 export interface TaskShare {
   id: number;
   name: string;
   createdOn: string;
   sharedWith: string;
+  expiresOn: string | null;
   status: TaskShareStatus;
   permission: TaskSharePermission;
 }
@@ -222,6 +223,7 @@ export interface TaskGroupMember {
   name: string;
   role: TaskGroupRole;
   invitedWith: string;
+  expiresOn: string | null;
   status: TaskShareStatus;
 }
 

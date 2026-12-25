@@ -191,13 +191,13 @@ export class TasksApiService {
   }
 
   /** Shares a task with the account of an e-mail address or mobile number; sharing again with the same person changes the permission. */
-  share(id: number, to: string, permission: TaskSharePermission): Promise<ApiResponse<TaskShare>> {
-    return this.call<TaskShare>('POST', `/tasks/items/${id}/shares`, { to, permission });
+  share(id: number, to: string, permission: TaskSharePermission, expiresOn: string | null): Promise<ApiResponse<TaskShare>> {
+    return this.call<TaskShare>('POST', `/tasks/items/${id}/shares`, { to, permission, expiresOn });
   }
 
   /** Invites the account of an e-mail address or mobile number into a group (admin only). */
-  invite(id: number, to: string): Promise<ApiResponse<TaskGroupMember>> {
-    return this.call<TaskGroupMember>('POST', `/tasks/groups/${id}/members`, { to });
+  invite(id: number, to: string, expiresOn: string | null): Promise<ApiResponse<TaskGroupMember>> {
+    return this.call<TaskGroupMember>('POST', `/tasks/groups/${id}/members`, { to, expiresOn });
   }
 
   bulk(ids: number[], action: string, categoryId: number | null): Promise<ApiResponse<TaskChanges>> {

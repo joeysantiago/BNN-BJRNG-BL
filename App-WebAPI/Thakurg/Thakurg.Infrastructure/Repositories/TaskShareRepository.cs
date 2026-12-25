@@ -73,10 +73,11 @@ public class TaskShareRepository : ITaskShareRepository
         return rows.Select(r => (r.Share, r.DisplayName)).ToList();
     }
 
-    // Pending and accepted shares of the caller with their live tasks (checklist and pictures) and the name of the owner. Declined ones are left out.
+    // Pending and accepted shares of the caller that have not expired, with their live tasks (checklist and pictures) and the name of the owner. Declined ones are left out.
     public async Task<List<(TaskShare Share, TaskItem Task, string OwnerName)>> GetIncomingAsync(int accountUserId, CancellationToken cancellationToken)
     {
-        var shares = await _dbContext.TaskShares.AsNoTracking().WhereActive().Where(s => s.UserId == accountUserId && s.Status != TaskShareStatuses.Declined).ToListAsync(cancellationToken);
+        var now = DateTime.UtcNow;
+        var shares = await _dbContext.TaskShares.AsNoTracking().WhereActive().Where(s => s.UserId == accountUserId && s.Status != TaskShareStatuses.Declined && (s.ExpiresOn == null || s.ExpiresOn > now)).ToListAsync(cancellationToken);
         var taskIds = shares.Select(s => s.TaskId).ToList();
         var tasks = await _dbContext.TaskItems.AsNoTracking().WhereActive().Where(t => taskIds.Contains(t.Id)).Include(t => t.ChecklistItems.Where(c => c.IsActive && !c.IsSoftDeleted && !c.IsDeleted).OrderBy(c => c.SortOrder).ThenBy(c => c.Id)).Include(t => t.Attachments.Where(a => a.IsActive && !a.IsSoftDeleted && !a.IsDeleted).OrderBy(a => a.SortOrder).ThenBy(a => a.Id)).AsSplitQuery().ToListAsync(cancellationToken);
         var ownerIds = tasks.Select(t => t.UserId).Distinct().ToList();

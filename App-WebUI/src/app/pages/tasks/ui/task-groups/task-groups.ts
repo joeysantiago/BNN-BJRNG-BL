@@ -4,6 +4,7 @@ import { TaskPeopleGroup } from '../../../../core/models/tasks.model';
 import { TasksStateService } from '../../../../core/tasks-state.service';
 import { TasksGroupsService } from '../../../../core/tasks-groups.service';
 import { Component, ElementRef, ViewEncapsulation, inject, signal, viewChild } from '@angular/core';
+import { formatMoment, fromInputValue, isExpired, toInputValue } from '../../../../core/tasks-dates';
 
 /**
  * The sheet that manages the task groups: make a group, see its people, and (admin) rename it, invite people by e-mail address or mobile number, remove people
@@ -22,6 +23,10 @@ export class TaskGroups {
   protected readonly busy = signal(false);
   protected readonly name = signal('');
   protected readonly invite = signal('');
+  protected readonly expiry = signal('');
+  protected readonly isExpired = isExpired;
+  protected readonly toInputValue = toInputValue;
+  protected readonly formatMoment = formatMoment;
   protected readonly i18n = inject(I18nService);
   protected readonly groups = inject(TasksGroupsService);
   protected readonly state = inject(TasksStateService);
@@ -38,6 +43,7 @@ export class TaskGroups {
   toggle(group: TaskPeopleGroup): void {
     this.open.set(this.open() === group.id ? null : group.id);
     this.invite.set('');
+    this.expiry.set('');
   }
 
   /** Closes when the dark area around the sheet is clicked (not the sheet itself). */
@@ -74,8 +80,13 @@ export class TaskGroups {
   async send(event: Event, group: TaskPeopleGroup): Promise<void> {
     event.preventDefault();
     const to = this.invite().trim();
-    if (to && (await this.act(() => this.groups.invite(group, to))))
+    if (to && (await this.act(() => this.groups.invite(group, to, fromInputValue(this.expiry())))))
       this.invite.set('');
+  }
+
+  /** A new end of access for one person of the group, also to invite them again after it ran out; an empty value means no expiry. */
+  async setExpiry(group: TaskPeopleGroup, invitedWith: string, value: string): Promise<void> {
+    await this.groups.invite(group, invitedWith, fromInputValue(value));
   }
 
   // #endregion

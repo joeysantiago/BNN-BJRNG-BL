@@ -5,6 +5,8 @@ public class TaskGroupMemberDto
 {
     public int Id { get; set; }
 
+    public DateTime? ExpiresOn { get; set; }
+
     public string Role { get; set; } = string.Empty;
 
     public string Name { get; set; } = string.Empty;

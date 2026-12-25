@@ -12,6 +12,7 @@ namespace Thakurg.Infrastructure.Services;
 // Task groups (a family, a team). Rules:
 // - Anyone with Tasks creates a group and is its admin. The admin invites existing accounts (by e-mail or the mobile number of the profile) that may open Tasks; the person accepts or declines first.
 // - Every accepted member adds tasks to the group and edits any of its tasks (TaskService). The admin renames and deletes the group, removes people and deletes any task; a member leaves at any time.
+// - An invitation can carry an expiry (ExpiresOn, optional, per person): after it the person is out of the group and sees none of its tasks; the admin sees "expired" and invites again with a new moment.
 // - The admin cannot leave (delete the group instead). Deleting a group keeps its tasks with the people who made them. A person may be in any number of groups, with no limit on people.
 public class TaskGroupService : ITaskGroupService
 {
@@ -125,18 +126,30 @@ public class TaskGroupService : ITaskGroupService
         if (!await _shareRepository.HasTasksAppAsync(account.Id, cancellationToken))
             throw new BusinessException(MessageCodes.TasksShareNoApp, 400);
 
+        var expiresOn = request.ExpiresOn?.ToUniversalTime();
+
+        if (expiresOn is { } at && at <= DateTime.UtcNow)
+            throw new BusinessException(MessageCodes.TasksExpiryPast, 400);
+
         var member = await _groupRepository.GetMembershipAsync(group.Id, account.Id, cancellationToken);
 
-        if (member is { IsSoftDeleted: false, Status: TaskShareStatuses.Pending or TaskShareStatuses.Accepted })
+        if (member is { Role: TaskGroupRoles.Admin })
             throw new BusinessException(MessageCodes.TasksGroupAlreadyMember, 400);
 
         var add = member is null;
+        var ask = member is null || member.IsSoftDeleted || member.Status == TaskShareStatuses.Declined;
         member ??= new TaskGroupMember { GroupId = group.Id, UserId = account.Id, CreatedBy = caller.AccountUserId };
         member.Role = TaskGroupRoles.Member;
-        member.Status = TaskShareStatuses.Pending;
         member.InvitedWith = invitedWith;
-        member.RespondedOn = null;
-        member.IsSoftDeleted = false;
+        member.ExpiresOn = expiresOn;
+
+        if (ask)
+        {
+            member.Status = TaskShareStatuses.Pending;
+            member.RespondedOn = null;
+            member.IsSoftDeleted = false;
+        }
+
         member.ModifiedBy = caller.AccountUserId;
         member.ModifiedOn = DateTime.UtcNow;
 
@@ -161,7 +174,7 @@ public class TaskGroupService : ITaskGroupService
 
     private static TaskGroupMemberDto ToDto(TaskGroupMember member, string name)
     {
-        return new TaskGroupMemberDto { Id = member.Id, Name = name, InvitedWith = member.InvitedWith, Role = member.Role, Status = member.Status };
+        return new TaskGroupMemberDto { Id = member.Id, ExpiresOn = member.ExpiresOn, Name = name, InvitedWith = member.InvitedWith, Role = member.Role, Status = member.Status };
     }
 
     private static TaskGroupDto ToDto(TaskGroupMember member, TaskGroup group, List<(TaskGroupMember Member, string Name)> members)

@@ -58,8 +58,8 @@ export class TasksGroupsService {
     return this.run(() => this.api.renameGroup(group.id, name));
   }
 
-  async invite(group: TaskPeopleGroup, to: string): Promise<boolean> {
-    return this.run(() => this.api.invite(group.id, to));
+  async invite(group: TaskPeopleGroup, to: string, expiresOn: string | null): Promise<boolean> {
+    return this.run(() => this.api.invite(group.id, to, expiresOn));
   }
 
   /** The admin removes one person from the group. */

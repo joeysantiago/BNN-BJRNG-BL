@@ -41,7 +41,7 @@ public static class TaskMapper
 
     public static TaskShareDto ToDto(TaskShare share, string name)
     {
-        return new TaskShareDto { Id = share.Id, Name = name, SharedWith = share.SharedWith, Permission = share.Permission, Status = share.Status, CreatedOn = share.CreatedOn };
+        return new TaskShareDto { Id = share.Id, Name = name, SharedWith = share.SharedWith, Permission = share.Permission, Status = share.Status, CreatedOn = share.CreatedOn, ExpiresOn = share.ExpiresOn };
     }
 
     public static TaskCategoryDto ToDto(TaskCategory category, int taskCount)

@@ -1,5 +1,5 @@
 -- The people of a task group. UserId is the common account (Users.Id); InvitedWith is the e-mail or mobile number the admin typed.
--- Role: admin | member (the admin renames and deletes the group, invites and removes people, and deletes any task of the group). Status: pending | accepted | declined.
+-- Role: admin | member (the admin renames and deletes the group, invites and removes people, and deletes any task of the group). Status: pending | accepted | declined. ExpiresOn (UTC) is optional: after it the person is out of the group (NULL = never); inviting again sets a new one.
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'TaskGroupMembers')
 BEGIN
     CREATE TABLE TaskGroupMembers
@@ -11,6 +11,7 @@ BEGIN
         Role          VARCHAR(10)       NOT NULL                                                                  ,
         Status        VARCHAR(10)       NOT NULL                                                                  ,
         RespondedOn   DATETIME2         NULL                                                                      ,
+        ExpiresOn     DATETIME2         NULL                                                                      ,
         IsActive      BIT               NOT NULL CONSTRAINT DF_TaskGroupMembers_IsActive DEFAULT (1)              ,
         IsSoftDeleted BIT               NOT NULL CONSTRAINT DF_TaskGroupMembers_IsSoftDeleted DEFAULT (0)         ,
         IsDeleted     BIT               NOT NULL CONSTRAINT DF_TaskGroupMembers_IsDeleted DEFAULT (0)             ,

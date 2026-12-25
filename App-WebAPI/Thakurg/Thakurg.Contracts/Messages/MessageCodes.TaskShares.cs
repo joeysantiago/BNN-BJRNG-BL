@@ -24,4 +24,6 @@ public static partial class MessageCodes
     public const string TasksShareNoAccount = "TASKS_SHARE_NO_ACCOUNT";
 
     public const string TasksShareTargetInvalid = "TASKS_SHARE_TARGET_INVALID";
+
+    public const string TasksExpiryPast = "TASKS_EXPIRY_PAST";
 }

@@ -386,9 +386,9 @@ export class TasksStateService {
   }
 
   /** Shares a task with the account of an e-mail address or mobile number. Returns the share, or null (with the server's message) on failure. */
-  async share(task: TaskItem, to: string, permission: TaskSharePermission): Promise<TaskShare | null> {
+  async share(task: TaskItem, to: string, permission: TaskSharePermission, expiresOn: string | null): Promise<TaskShare | null> {
     try {
-      const res = await this.api.share(task.id, to, permission);
+      const res = await this.api.share(task.id, to, permission, expiresOn);
       this.toast(res.message ?? '');
       return res.data;
     } catch (e) {

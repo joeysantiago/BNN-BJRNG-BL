@@ -62,10 +62,11 @@ public class TaskGroupRepository : ITaskGroupRepository
         return _dbContext.TaskGroupMembers.FirstOrDefaultAsync(m => m.GroupId == groupId && m.UserId == accountUserId && m.IsActive && !m.IsDeleted, cancellationToken);
     }
 
-    // Pending and accepted memberships of the account with their live groups.
+    // Pending and accepted memberships of the account that have not expired, with their live groups (a group the person is out of by expiry disappears for them).
     public async Task<List<(TaskGroupMember Member, TaskGroup Group)>> GetMineAsync(int accountUserId, CancellationToken cancellationToken)
     {
-        var rows = await _dbContext.TaskGroupMembers.AsNoTracking().WhereActive().Where(m => m.UserId == accountUserId && m.Status != TaskShareStatuses.Declined).Join(_dbContext.TaskGroups.WhereActive(), m => m.GroupId, g => g.Id, (m, g) => new { Member = m, Group = g }).OrderBy(r => r.Group.Name).ThenBy(r => r.Group.Id).ToListAsync(cancellationToken);
+        var now = DateTime.UtcNow;
+        var rows = await _dbContext.TaskGroupMembers.AsNoTracking().WhereActive().Where(m => m.UserId == accountUserId && m.Status != TaskShareStatuses.Declined && (m.ExpiresOn == null || m.ExpiresOn > now)).Join(_dbContext.TaskGroups.WhereActive(), m => m.GroupId, g => g.Id, (m, g) => new { Member = m, Group = g }).OrderBy(r => r.Group.Name).ThenBy(r => r.Group.Id).ToListAsync(cancellationToken);
 
         return rows.Select(r => (r.Member, r.Group)).ToList();
     }

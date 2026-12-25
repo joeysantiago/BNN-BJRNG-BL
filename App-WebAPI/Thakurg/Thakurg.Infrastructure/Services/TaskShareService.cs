@@ -12,7 +12,8 @@ namespace Thakurg.Infrastructure.Services;
 // Sharing a task with another account. Rules:
 // - Only the owner shares, with an existing account (by its e-mail or the mobile number of its profile) that may open Tasks, never with themselves.
 // - The person accepts or declines first; an accepted task shows in their Shared with me tab. Read lets them open it, edit also lets them change it (TaskService).
-// - Sharing again with the same person changes the permission; after a decline or a removal it asks them again. Either side can end the share.
+// - Sharing can end at a chosen moment (ExpiresOn, optional): after it the person no longer sees or edits the task; the owner sees "expired" and can share again with a new moment.
+// - Sharing again with the same person changes the permission and the expiry; after a decline or a removal it asks them again. Either side can end the share.
 public class TaskShareService : ITaskShareService
 {
     private readonly IMessageService _messageService;
@@ -105,11 +106,13 @@ public class TaskShareService : ITaskShareService
         if (!await _shareRepository.HasTasksAppAsync(account.Id, cancellationToken))
             throw new BusinessException(MessageCodes.TasksShareNoApp, 400);
 
+        var expiresOn = ValidExpiry(request.ExpiresOn);
         var share = await _shareRepository.GetByTaskAsync(task.Id, account.Id, cancellationToken);
         var ask = share is null || share.IsSoftDeleted || share.Status == TaskShareStatuses.Declined;
         share ??= new TaskShare { TaskId = task.Id, UserId = account.Id, CreatedBy = caller.AccountUserId };
         share.Permission = request.Permission;
         share.SharedWith = sharedWith;
+        share.ExpiresOn = expiresOn;
 
         if (ask)
         {
@@ -134,6 +137,14 @@ public class TaskShareService : ITaskShareService
 
     #region Private Methods
 
+    // An optional moment in the future (UTC); empty means no expiry.
+    private static DateTime? ValidExpiry(DateTime? expiresOn)
+    {
+        var utc = expiresOn?.ToUniversalTime();
+
+        return utc is { } at && at <= DateTime.UtcNow ? throw new BusinessException(MessageCodes.TasksExpiryPast, 400) : utc;
+    }
+
     private static void Touch(TaskShare share, TaskCallerDto caller)
     {
         share.ModifiedBy = caller.AccountUserId;
@@ -149,7 +160,7 @@ public class TaskShareService : ITaskShareService
     {
         var share = await _shareRepository.GetAsync(shareId, caller.AccountUserId, cancellationToken);
 
-        return share is { IsSoftDeleted: false, Status: TaskShareStatuses.Pending } ? share : throw new BusinessException(MessageCodes.TasksShareNotFound, 404);
+        return share is { IsSoftDeleted: false, Status: TaskShareStatuses.Pending } && (share.ExpiresOn is null || share.ExpiresOn > DateTime.UtcNow) ? share : throw new BusinessException(MessageCodes.TasksShareNotFound, 404);
     }
 
     #endregion

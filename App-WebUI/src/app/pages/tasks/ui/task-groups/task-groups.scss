@@ -1,7 +1,13 @@
 // The groups sheet of Tasks. The design system of Tasks (the same as Khataebook's): every colour is a token on .mt, Light and Dark are two sets of the same tokens.
 // Global under .mt (ViewEncapsulation.None); the scrim, sheet, sections and share rows come from tasks-overlays.scss and task-share.scss.
+.mt .grp-exp {
+  width: auto;
+  min-height: 44px;
+}
+
 .mt .grp-new {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }

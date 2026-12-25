@@ -1217,6 +1217,11 @@ BEGIN
             "hi": "यह व्यक्ति पहले से समूह में है।",
             "ar": "هذا الشخص موجود في المجموعة بالفعل."
         }'),
+        ('TASKS_EXPIRY_PAST', N'{
+            "en": "The expiry must be a date and time in the future.",
+            "hi": "समाप्ति की तिथि और समय भविष्य में होना चाहिए।",
+            "ar": "يجب أن يكون تاريخ ووقت الانتهاء في المستقبل."
+        }'),
         ('TASKS_SHARE_LEFT', N'{
             "en": "The task was removed from your list.",
             "hi": "कार्य आपकी सूची से हटा दिया गया।",
