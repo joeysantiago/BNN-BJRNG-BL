@@ -1147,6 +1147,76 @@ BEGIN
             "hi": "साझा करना बंद किया गया।",
             "ar": "تم إيقاف المشاركة."
         }'),
+        ('TASKS_GROUP_CREATED', N'{
+            "en": "Group created.",
+            "hi": "समूह बनाया गया।",
+            "ar": "تم إنشاء المجموعة."
+        }'),
+        ('TASKS_GROUP_RENAMED', N'{
+            "en": "Group renamed.",
+            "hi": "समूह का नाम बदला गया।",
+            "ar": "تمت إعادة تسمية المجموعة."
+        }'),
+        ('TASKS_GROUP_DELETED', N'{
+            "en": "Group deleted. Its tasks stay with the people who made them.",
+            "hi": "समूह हटाया गया। इसके कार्य उन्हें बनाने वालों के पास रहेंगे।",
+            "ar": "تم حذف المجموعة. تبقى مهامها مع من أنشأها."
+        }'),
+        ('TASKS_GROUP_INVITED', N'{
+            "en": "Invitation sent to {0}.",
+            "hi": "{0} को आमंत्रण भेजा गया।",
+            "ar": "تم إرسال الدعوة إلى {0}."
+        }'),
+        ('TASKS_GROUP_ACCEPTED', N'{
+            "en": "You joined the group.",
+            "hi": "आप समूह में शामिल हो गए।",
+            "ar": "لقد انضممت إلى المجموعة."
+        }'),
+        ('TASKS_GROUP_DECLINED', N'{
+            "en": "Invitation declined.",
+            "hi": "आमंत्रण अस्वीकार किया गया।",
+            "ar": "تم رفض الدعوة."
+        }'),
+        ('TASKS_GROUP_LEFT', N'{
+            "en": "You left the group.",
+            "hi": "आपने समूह छोड़ दिया।",
+            "ar": "لقد غادرت المجموعة."
+        }'),
+        ('TASKS_GROUP_MEMBER_REMOVED', N'{
+            "en": "The person was removed from the group.",
+            "hi": "व्यक्ति को समूह से हटा दिया गया।",
+            "ar": "تمت إزالة الشخص من المجموعة."
+        }'),
+        ('TASKS_GROUP_NOT_FOUND', N'{
+            "en": "The group was not found.",
+            "hi": "समूह नहीं मिला।",
+            "ar": "لم يتم العثور على المجموعة."
+        }'),
+        ('TASKS_GROUP_NOT_ADMIN', N'{
+            "en": "Only the group admin can do this.",
+            "hi": "यह केवल समूह का एडमिन कर सकता है।",
+            "ar": "يمكن لمشرف المجموعة فقط القيام بذلك."
+        }'),
+        ('TASKS_GROUP_NOT_MEMBER', N'{
+            "en": "You are not a member of this group.",
+            "hi": "आप इस समूह के सदस्य नहीं हैं।",
+            "ar": "لست عضوًا في هذه المجموعة."
+        }'),
+        ('TASKS_GROUP_NAME_REQUIRED', N'{
+            "en": "Enter a group name (up to 60 characters).",
+            "hi": "समूह का नाम लिखें (अधिकतम 60 अक्षर)।",
+            "ar": "أدخل اسم المجموعة (حتى 60 حرفًا)."
+        }'),
+        ('TASKS_GROUP_ADMIN_LEAVE', N'{
+            "en": "The admin cannot leave the group. Delete the group instead.",
+            "hi": "एडमिन समूह नहीं छोड़ सकता। इसके बजाय समूह हटाएं।",
+            "ar": "لا يمكن للمشرف مغادرة المجموعة. احذف المجموعة بدلاً من ذلك."
+        }'),
+        ('TASKS_GROUP_ALREADY_MEMBER', N'{
+            "en": "This person is already in the group.",
+            "hi": "यह व्यक्ति पहले से समूह में है।",
+            "ar": "هذا الشخص موجود في المجموعة بالفعل."
+        }'),
         ('TASKS_SHARE_LEFT', N'{
             "en": "The task was removed from your list.",
             "hi": "कार्य आपकी सूची से हटा दिया गया।",
