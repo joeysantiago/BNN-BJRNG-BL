@@ -1,0 +1,77 @@
+<div class="scrim" (click)="scrim($event)">
+  <div class="sheet share-sheet" role="dialog" aria-modal="true" aria-labelledby="tasks-groups-h">
+    <div class="sheet-h">
+      <h2 id="tasks-groups-h">{{ i18n.t('tasks.group.title') }}</h2>
+      <button type="button" class="btn ghost icon" [attr.aria-label]="i18n.t('tasks.close')" (click)="close()"><app-task-icon name="x" /></button>
+    </div>
+
+    <div class="sheet-b">
+      <form class="grp-new" novalidate (submit)="create($event)">
+        <input #nameInput class="in" name="group" maxlength="60" autocomplete="off" [attr.aria-label]="i18n.t('tasks.group.name')" [placeholder]="i18n.t('tasks.group.namePlaceholder')" [value]="name()" (input)="name.set($any($event.target).value)" />
+        <button class="btn pri" [disabled]="busy()"><app-task-icon name="plus" [size]="18" />{{ i18n.t('tasks.group.create') }}</button>
+      </form>
+      <small class="faint">{{ i18n.t('tasks.group.hint') }}</small>
+
+      @for (g of groups.requests(); track g.id) {
+        <article class="card share-req">
+          <span class="share-req-txt"><b>{{ g.name }}</b><small>{{ i18n.t('tasks.group.invitedBy', { name: g.invitedBy }) }}</small></span>
+          <span class="share-req-acts">
+            <button type="button" class="btn sm" (click)="groups.respond(g, false)">{{ i18n.t('tasks.share.decline') }}</button>
+            <button type="button" class="btn sm pri" (click)="groups.respond(g, true)">{{ i18n.t('tasks.share.accept') }}</button>
+          </span>
+        </article>
+      }
+
+      @for (g of groups.joined(); track g.id) {
+        <div class="sec">
+          <div class="sec-h grp-h">
+            <app-task-icon name="users" [size]="16" />
+            @if (g.role === 'admin') {
+              <input class="in grp-name" maxlength="60" [attr.aria-label]="i18n.t('tasks.group.rename')" [value]="g.name" (change)="rename(g, $any($event.target).value)" />
+            } @else {
+              <b class="grp-name">{{ g.name }}</b>
+            }
+            <span class="pill" [class.brand]="g.role === 'admin'">{{ i18n.t('tasks.group.role.' + g.role) }}</span>
+            <button type="button" class="btn ghost sm" [attr.aria-expanded]="open() === g.id" (click)="toggle(g)">{{ i18n.t('tasks.group.people', { n: g.members.length }) }}</button>
+          </div>
+          @if (open() === g.id) {
+            @for (m of g.members; track m.id) {
+              <div class="share-row">
+                <span class="share-who"><b>{{ m.name }}</b><small>{{ m.invitedWith }}</small></span>
+                <span class="pill" [class.ok]="m.status === 'accepted'" [class.brand]="m.role === 'admin'">{{ m.role === 'admin' ? i18n.t('tasks.group.role.admin') : i18n.t('tasks.share.status.' + m.status) }}</span>
+                @if (isExpired(m.expiresOn)) {
+                  <span class="pill bad">{{ i18n.t('tasks.expiry.expired') }}</span>
+                } @else if (m.expiresOn) {
+                  <span class="pill">{{ i18n.t('tasks.expiry.until', { when: formatMoment(m.expiresOn) }) }}</span>
+                }
+                @if (g.role === 'admin' && m.role !== 'admin') {
+                  <input class="in grp-exp" type="datetime-local" [attr.aria-label]="i18n.t('tasks.expiry.change')" [value]="toInputValue(m.expiresOn)" (change)="setExpiry(g, m.invitedWith, $any($event.target).value)" />
+                  <button type="button" class="btn ghost icon sm" [attr.aria-label]="i18n.t('tasks.group.removeMember', { name: m.name })" (click)="groups.removeMember(m.id)"><app-task-icon name="x" [size]="16" /></button>
+                }
+              </div>
+            }
+            @if (g.role === 'admin') {
+              <form class="grp-new" novalidate (submit)="send($event, g)">
+                <input class="in" name="invite" type="text" inputmode="email" autocomplete="off" maxlength="256" [attr.aria-label]="i18n.t('tasks.group.invite')" [placeholder]="i18n.t('tasks.group.invitePlaceholder')" [value]="invite()" (input)="invite.set($any($event.target).value)" />
+                <input class="in grp-exp" name="expiry" type="datetime-local" [attr.aria-label]="i18n.t('tasks.expiry.label')" [value]="expiry()" (input)="expiry.set($any($event.target).value)" />
+                <button class="btn pri" [disabled]="busy()"><app-task-icon name="share" [size]="18" />{{ i18n.t('tasks.group.send') }}</button>
+              </form>
+              <div class="row end"><button type="button" class="btn danger sm" (click)="remove(g)"><app-task-icon name="trash" [size]="16" />{{ i18n.t('tasks.group.delete') }}</button></div>
+            } @else {
+              <div class="row end"><button type="button" class="btn danger sm" (click)="leave(g)"><app-task-icon name="x" [size]="16" />{{ i18n.t('tasks.group.leave') }}</button></div>
+            }
+          }
+        </div>
+      } @empty {
+        @if (!groups.requests().length) {
+          <p class="muted">{{ i18n.t('tasks.group.none') }}</p>
+        }
+      }
+    </div>
+
+    <div class="sheet-f">
+      <span class="sp"></span>
+      <button type="button" class="btn" (click)="close()">{{ i18n.t('tasks.close') }}</button>
+    </div>
+  </div>
+</div>

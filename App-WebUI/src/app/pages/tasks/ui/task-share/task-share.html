@@ -22,7 +22,11 @@
           }
         </div>
       </div>
-      <small class="faint">{{ i18n.t('tasks.share.hint') }}</small>
+      <label class="field">
+        <span>{{ i18n.t('tasks.expiry.label') }}</span>
+        <input class="in" name="expiry" type="datetime-local" [value]="expiry()" (input)="expiry.set($any($event.target).value)" />
+      </label>
+      <small class="faint">{{ i18n.t('tasks.share.hint') }} {{ i18n.t('tasks.expiry.hint') }}</small>
 
       <div class="sec">
         <div class="sec-h"><app-task-icon name="users" [size]="16" />{{ i18n.t('tasks.share.people') }}</div>
@@ -31,11 +35,17 @@
             <div class="share-row">
               <span class="share-who"><b>{{ p.name }}</b><small>{{ p.sharedWith }}</small></span>
               <span class="pill" [class.ok]="p.status === 'accepted'" [class.bad]="p.status === 'declined'">{{ i18n.t('tasks.share.status.' + p.status) }}</span>
+              @if (isExpired(p.expiresOn)) {
+                <span class="pill bad">{{ i18n.t('tasks.expiry.expired') }}</span>
+              } @else if (p.expiresOn) {
+                <span class="pill">{{ i18n.t('tasks.expiry.until', { when: formatMoment(p.expiresOn) }) }}</span>
+              }
               <select class="in share-perm" [attr.aria-label]="i18n.t('tasks.share.perm')" (change)="change(p, $any($event.target).value)">
                 @for (o of permissions; track o) {
                   <option [value]="o" [selected]="p.permission === o">{{ i18n.t('tasks.share.perm.' + o) }}</option>
                 }
               </select>
+              <input class="in share-exp" type="datetime-local" [attr.aria-label]="i18n.t('tasks.expiry.change')" [value]="toInputValue(p.expiresOn)" (change)="setExpiry(p, $any($event.target).value)" />
               <button type="button" class="btn ghost icon sm" [attr.aria-label]="i18n.t('tasks.share.remove', { name: p.name })" (click)="remove(p)"><app-task-icon name="x" [size]="16" /></button>
             </div>
           } @empty {

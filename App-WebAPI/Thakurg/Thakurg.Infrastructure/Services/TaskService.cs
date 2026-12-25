@@ -13,6 +13,7 @@ namespace Thakurg.Infrastructure.Services;
 // The tasks of one user. Rules:
 // - When every checklist line is ticked the task completes by itself; unticking a line of a completed task reopens it. A task can also be completed or reopened by hand.
 // - Completing a repeating task creates the next one once (due one interval later, checklist unticked, no pictures).
+// - A task with a GroupId belongs to a task group: every accepted member opens and edits it, the member who made it or the group admin deletes it.
 // - Delete is soft and can be undone (restore). Every change is written to the history of the task.
 public class TaskService : ITaskService
 {
@@ -59,9 +60,10 @@ public class TaskService : ITaskService
         return (await _taskRepository.GetHistoryAsync(task.UserId, taskId, cancellationToken)).Select(TaskMapper.ToDto).ToList();
     }
 
+    // The owner deletes the task; so does the admin of the group it belongs to.
     public async Task<ServiceResultDto<TaskChangesDto>> DeleteAsync(TaskCallerDto caller, int taskId, CancellationToken cancellationToken)
     {
-        var task = await RequireTaskAsync(caller, taskId, cancellationToken);
+        var task = await _taskRepository.GetTaskAsync(caller.UserId, taskId, cancellationToken) ?? await _taskRepository.GetGroupAdminTaskAsync(caller.AccountUserId, taskId, cancellationToken) ?? throw new BusinessException(MessageCodes.TasksNotFound, 404);
         var work = new TaskWork();
         SoftDelete(task, caller, work);
         await SaveAsync(caller, work, cancellationToken);
@@ -115,8 +117,12 @@ public class TaskService : ITaskService
     public async Task<ServiceResultDto<TaskChangesDto>> CreateAsync(TaskCallerDto caller, TaskRequestDto request, CancellationToken cancellationToken)
     {
         await ValidateAsync(caller.UserId, request, cancellationToken);
+
+        if (request.GroupId is { } groupId && !await _taskRepository.IsGroupMemberAsync(caller.AccountUserId, groupId, cancellationToken))
+            throw new BusinessException(MessageCodes.TasksGroupNotMember, 403);
+
         var work = new TaskWork();
-        var task = new TaskItem { UserId = caller.UserId, CreatedBy = caller.AccountUserId };
+        var task = new TaskItem { UserId = caller.UserId, GroupId = request.GroupId, CreatedBy = caller.AccountUserId };
         Apply(task, request, caller);
         work.Added.Add(task);
         work.Log(task, TaskHistoryActions.Created);
@@ -248,6 +254,7 @@ public class TaskService : ITaskService
         return new TaskItem
         {
             UserId = task.UserId,
+            GroupId = task.GroupId,
             CategoryId = task.CategoryId,
             Title = task.Title,
             Description = task.Description,

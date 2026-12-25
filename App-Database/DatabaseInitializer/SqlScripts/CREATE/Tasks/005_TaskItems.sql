@@ -1,5 +1,6 @@
 -- The tasks. DueDate / DueTime are the user's local calendar; Priority 1 = low, 2 = medium, 3 = high. RepeatType: none, daily, weekly, monthly, yearly, custom (RepeatEvery x RepeatUnit).
 -- A deleted task is soft-deleted (IsSoftDeleted, DeletedOn) and can be restored.
+-- GroupId is set when the task belongs to a task group: every accepted member of the group may open and edit it (UserId stays the member who made it).
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'TaskItems')
 BEGIN
     CREATE TABLE TaskItems
@@ -7,6 +8,7 @@ BEGIN
         Id              INT IDENTITY(1,1) NOT NULL                                                             ,
         UserId          INT               NOT NULL                                                             ,
         CategoryId      INT               NULL                                                                 ,
+        GroupId         INT               NULL                                                                 ,
         Title           NVARCHAR(120)     NOT NULL                                                             ,
         Description     NVARCHAR(2000)    NULL                                                                 ,
         DueDate         DATE              NULL                                                                 ,
@@ -31,10 +33,12 @@ BEGIN
 
         CONSTRAINT PK_TaskItems PRIMARY KEY CLUSTERED (Id),
         CONSTRAINT FK_TaskItems_TaskUsers_UserId FOREIGN KEY (UserId) REFERENCES TaskUsers (Id),
-        CONSTRAINT FK_TaskItems_TaskCategories_CategoryId FOREIGN KEY (CategoryId) REFERENCES TaskCategories (Id)
+        CONSTRAINT FK_TaskItems_TaskCategories_CategoryId FOREIGN KEY (CategoryId) REFERENCES TaskCategories (Id),
+        CONSTRAINT FK_TaskItems_TaskGroups_GroupId FOREIGN KEY (GroupId) REFERENCES TaskGroups (Id)
     );
 
     CREATE INDEX IX_TaskItems_UserId_DueDate ON TaskItems (UserId, DueDate);
     CREATE INDEX IX_TaskItems_CategoryId ON TaskItems (CategoryId);
+    CREATE INDEX IX_TaskItems_GroupId ON TaskItems (GroupId);
 END
 GO

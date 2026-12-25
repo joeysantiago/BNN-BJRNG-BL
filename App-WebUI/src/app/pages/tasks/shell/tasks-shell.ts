@@ -8,12 +8,14 @@ import { I18nService } from '../../../core/i18n.service';
 import { UserAvatar } from '../../../shared/user-avatar';
 import { ThemeService } from '../../../core/theme.service';
 import { TaskEditor } from '../ui/task-editor/task-editor';
+import { TaskGroups } from '../ui/task-groups/task-groups';
 import { TasksMenus } from '../ui/tasks-menus/tasks-menus';
 import { TaskShareSheet } from '../ui/task-share/task-share';
 import { AppPwaService } from '../../../core/app-pwa.service';
 import { TasksLockService } from '../../../core/tasks-lock.service';
 import { TasksOverlays } from '../ui/tasks-overlays/tasks-overlays';
 import { TasksStateService } from '../../../core/tasks-state.service';
+import { TasksGroupsService } from '../../../core/tasks-groups.service';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Component, OnDestroy, ViewEncapsulation, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 
@@ -24,7 +26,7 @@ import { Component, OnDestroy, ViewEncapsulation, afterNextRender, computed, eff
  */
 @Component({
   selector: 'app-tasks-shell',
-  imports: [RouterOutlet, RouterLink, TaskIcon, TasksLock, TaskEditor, TaskShareSheet, TasksMenus, TasksOverlays, UserAvatar],
+  imports: [RouterOutlet, RouterLink, TaskIcon, TasksLock, TaskEditor, TaskShareSheet, TaskGroups, TasksMenus, TasksOverlays, UserAvatar],
   templateUrl: './tasks-shell.html',
   styleUrl: './tasks-shell.scss',
   encapsulation: ViewEncapsulation.None,
@@ -39,6 +41,7 @@ export class TasksShell implements OnDestroy {
   protected readonly theme = inject(ThemeService);
   protected readonly lock = inject(TasksLockService);
   protected readonly state = inject(TasksStateService);
+  protected readonly groups = inject(TasksGroupsService);
   protected readonly appName = computed(() => this.i18n.page('tasks'));
   /** A PIN flow asked for in ?lock= (Settings > General), opened once the app is unlocked. */
   private readonly flow = signal<'create' | 'change' | 'remove' | null>(null);
@@ -57,6 +60,8 @@ export class TasksShell implements OnDestroy {
     effect(() => {
       if (this.lock.open())
         void this.state.load();
+      if (this.lock.open())
+        void this.groups.load();
     });
     // The PIN screen opens over the app: a set PIN asks to unlock first, then the flow asked for opens.
     effect(() => {

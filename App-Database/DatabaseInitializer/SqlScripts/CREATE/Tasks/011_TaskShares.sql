@@ -1,5 +1,5 @@
 -- Tasks shared with other accounts. UserId is the account (Users.Id) the task is shared with; SharedWith is the e-mail or mobile number the owner typed (shown to the owner instead of the other account's own details).
--- Permission: read | edit. Status: pending (waiting for the person to accept) | accepted | declined. Sharing again with the same person reuses the row.
+-- Permission: read | edit. Status: pending (waiting for the person to accept) | accepted | declined. Sharing again with the same person reuses the row. ExpiresOn (UTC) is optional: after it the person no longer sees the task (NULL = never); sharing again sets a new one.
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'TaskShares')
 BEGIN
     CREATE TABLE TaskShares
@@ -11,6 +11,7 @@ BEGIN
         Permission    VARCHAR(10)       NOT NULL                                                              ,
         Status        VARCHAR(10)       NOT NULL                                                              ,
         RespondedOn   DATETIME2         NULL                                                                  ,
+        ExpiresOn     DATETIME2         NULL                                                                  ,
         IsActive      BIT               NOT NULL CONSTRAINT DF_TaskShares_IsActive DEFAULT (1)                ,
         IsSoftDeleted BIT               NOT NULL CONSTRAINT DF_TaskShares_IsSoftDeleted DEFAULT (0)           ,
         IsDeleted     BIT               NOT NULL CONSTRAINT DF_TaskShares_IsDeleted DEFAULT (0)               ,

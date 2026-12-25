@@ -3,6 +3,7 @@ import { I18nService } from '../../../../core/i18n.service';
 import { TasksApiService } from '../../../../core/tasks-api.service';
 import { TasksStateService } from '../../../../core/tasks-state.service';
 import { TaskItem, TaskShare, TaskSharePermission } from '../../../../core/models/tasks.model';
+import { formatMoment, fromInputValue, isExpired, toInputValue } from '../../../../core/tasks-dates';
 import { Component, ElementRef, OnInit, ViewEncapsulation, inject, input, signal, viewChild } from '@angular/core';
 
 /**
@@ -20,6 +21,10 @@ import { Component, ElementRef, OnInit, ViewEncapsulation, inject, input, signal
 
 export class TaskShareSheet implements OnInit {
   protected readonly to = signal('');
+  protected readonly expiry = signal('');
+  protected readonly isExpired = isExpired;
+  protected readonly toInputValue = toInputValue;
+  protected readonly formatMoment = formatMoment;
   protected readonly error = signal('');
   protected readonly busy = signal(false);
   readonly task = input.required<TaskItem>();
@@ -60,10 +65,11 @@ export class TaskShareSheet implements OnInit {
       return;
     this.busy.set(true);
     try {
-      const saved = await this.state.share(this.task(), to, this.permission());
+      const saved = await this.state.share(this.task(), to, this.permission(), fromInputValue(this.expiry()));
       if (saved) {
         this.put(saved);
         this.to.set('');
+        this.expiry.set('');
       }
     } finally {
       this.busy.set(false);
@@ -77,7 +83,14 @@ export class TaskShareSheet implements OnInit {
 
   /** A new permission for someone the task is already shared with (sharing again with the same person). */
   async change(share: TaskShare, permission: TaskSharePermission): Promise<void> {
-    const saved = await this.state.share(this.task(), share.sharedWith, permission);
+    const saved = await this.state.share(this.task(), share.sharedWith, permission, share.expiresOn);
+    if (saved)
+      this.put(saved);
+  }
+
+  /** A new end of access for someone the task is shared with, also to share again after it expired; an empty value means no expiry. */
+  async setExpiry(share: TaskShare, value: string): Promise<void> {
+    const saved = await this.state.share(this.task(), share.sharedWith, share.permission, fromInputValue(value));
     if (saved)
       this.put(saved);
   }

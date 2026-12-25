@@ -3,6 +3,7 @@ import { I18nService } from '../../../../core/i18n.service';
 import { TasksApiService } from '../../../../core/tasks-api.service';
 import { TaskDatePicker } from '../task-date-picker/task-date-picker';
 import { TasksStateService } from '../../../../core/tasks-state.service';
+import { TasksGroupsService } from '../../../../core/tasks-groups.service';
 import { formatYmd, isDone, statusOf, timeOf } from '../../../../core/tasks-dates';
 import { TASK_PHOTO_TYPES, compressPhoto, photoName } from '../../../../core/tasks-photos';
 import { Component, ElementRef, OnDestroy, OnInit, ViewEncapsulation, computed, inject, input, signal, viewChild } from '@angular/core';
@@ -25,6 +26,8 @@ import { TaskAttachment, TaskDraftItem, TaskDraftPhoto, TaskEditorState, TaskHis
 
 export class TaskEditor implements OnInit, OnDestroy {
   private key = 0;
+  protected readonly dragKey = signal<number | null>(null);
+  protected readonly overKey = signal<number | null>(null);
   protected readonly due = signal('');
   protected readonly every = signal(1);
   protected readonly time = signal('');
@@ -44,6 +47,8 @@ export class TaskEditor implements OnInit, OnDestroy {
   protected readonly removed = signal<number[]>([]);
   readonly editor = input.required<TaskEditorState>();
   protected readonly state = inject(TasksStateService);
+  protected readonly groups = inject(TasksGroupsService);
+  protected readonly group = signal<number | null>(null);
   protected readonly accept = TASK_PHOTO_TYPES.join(',');
   protected readonly items = signal<TaskDraftItem[]>([]);
   protected readonly repeat = signal<TaskRepeat>('none');
@@ -188,6 +193,41 @@ export class TaskEditor implements OnInit, OnDestroy {
     this.items.set(list);
   }
 
+  dragCancel(): void {
+    this.dragKey.set(null);
+    this.overKey.set(null);
+  }
+
+  /** Marks the item under the pointer as the drop target. */
+  dragMove(event: PointerEvent): void {
+    if (this.dragKey() === null)
+      return;
+    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest('.ed-cl .cl-item');
+    if (row)
+      this.overKey.set(Number(row.getAttribute('data-key')));
+  }
+
+  /** Starts dragging a checklist item by its handle (mouse, pen or finger). */
+  dragStart(event: PointerEvent, key: number): void {
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.dragKey.set(key);
+    this.overKey.set(key);
+  }
+
+  /** Drops the dragged item at the target row: one reorder, no calls until Save. */
+  dragEnd(): void {
+    const from = this.dragKey();
+    const to = this.overKey();
+    this.dragCancel();
+    if (from === null || to === null || from === to)
+      return;
+    const list = [...this.items()];
+    const item = list.splice(list.findIndex((i) => i.key === from), 1)[0];
+    list.splice(this.items().findIndex((i) => i.key === to), 0, item);
+    this.items.set(list);
+  }
+
   historyText(entry: TaskHistoryEntry): string {
     const detail = entry.detail ?? '';
     const fields = detail.split(',').filter(Boolean).map((f) => this.i18n.t('tasks.field.' + f)).join(', ');
@@ -244,7 +284,7 @@ export class TaskEditor implements OnInit, OnDestroy {
         this.close();
         return;
       }
-      this.state.editor.set({ task: null, due: this.due() || null });
+      this.state.editor.set({ task: null, due: this.due() || null, groupId: this.group() });
       this.fill();
       this.titleInput().nativeElement.focus();
     } finally {
@@ -267,6 +307,7 @@ export class TaskEditor implements OnInit, OnDestroy {
     this.description.set(t?.description ?? '');
     this.due.set(t ? (t.dueDate ?? '') : (this.editor().due ?? ''));
     this.time.set(t ? timeOf(t) : '');
+    this.group.set(t ? t.groupId : (this.editor().groupId ?? null));
     this.category.set(t ? t.categoryId : filter !== 'all' ? filter : (s?.defaultCategoryId ?? null));
     this.priority.set(t?.priority ?? s?.defaultPriority ?? 2);
     this.started.set(t?.isStarted ?? false);
@@ -292,6 +333,7 @@ export class TaskEditor implements OnInit, OnDestroy {
       dueTime: due && this.time() ? this.time() + ':00' : null,
       priority: this.priority(),
       categoryId: this.category(),
+      groupId: this.group(),
       isStarted: this.started(),
       remindEnabled: this.remind(),
       repeatType: this.repeat(),

@@ -60,7 +60,8 @@ public class TaskUserRepository : ITaskUserRepository
             var tasks = _dbContext.TaskItems.Where(t => t.UserId == userId).Select(t => t.Id);
             var files = await _dbContext.TaskAttachments.Where(a => tasks.Contains(a.TaskId)).Select(a => a.FileId).ToListAsync(cancellationToken);
             await _dbContext.TaskShares.Where(s => tasks.Contains(s.TaskId) || s.UserId == accountUserId).ExecuteDeleteAsync(cancellationToken);
-            await _dbContext.TaskReminderLogs.Where(l => tasks.Contains(l.TaskId)).ExecuteDeleteAsync(cancellationToken);
+            await _dbContext.TaskReminderLogs.Where(l => tasks.Contains(l.TaskId) || l.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+            await _dbContext.TaskGroupMembers.Where(m => m.UserId == accountUserId).ExecuteDeleteAsync(cancellationToken);
             await _dbContext.TaskHistory.Where(h => tasks.Contains(h.TaskId)).ExecuteDeleteAsync(cancellationToken);
             await _dbContext.TaskAttachments.Where(a => tasks.Contains(a.TaskId)).ExecuteDeleteAsync(cancellationToken);
             await _dbContext.TaskChecklistItems.Where(c => tasks.Contains(c.TaskId)).ExecuteDeleteAsync(cancellationToken);

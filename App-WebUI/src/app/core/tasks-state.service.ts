@@ -200,9 +200,10 @@ export class TasksStateService {
   async remove(ids: number[]): Promise<void> {
     try {
       const res = ids.length === 1 ? await this.api.remove(ids[0]) : await this.api.bulk(ids, 'delete', null);
+      const own = ids.every((id) => !this.sharedOf(id));
       this.apply(res.data);
       this.stopSelecting();
-      this.toast(res.message ?? '', false, () => void this.restoreMany(ids));
+      this.toast(res.message ?? '', false, own ? () => void this.restoreMany(ids) : null);
     } catch (e) {
       this.fail(e);
     }
@@ -385,9 +386,9 @@ export class TasksStateService {
   }
 
   /** Shares a task with the account of an e-mail address or mobile number. Returns the share, or null (with the server's message) on failure. */
-  async share(task: TaskItem, to: string, permission: TaskSharePermission): Promise<TaskShare | null> {
+  async share(task: TaskItem, to: string, permission: TaskSharePermission, expiresOn: string | null): Promise<TaskShare | null> {
     try {
-      const res = await this.api.share(task.id, to, permission);
+      const res = await this.api.share(task.id, to, permission, expiresOn);
       this.toast(res.message ?? '');
       return res.data;
     } catch (e) {
@@ -455,6 +456,8 @@ export class TasksStateService {
     const mine = changes.tasks.filter((t) => !theirs.has(t.id));
     const gone = new Set([...changes.deletedIds, ...mine.map((t) => t.id)]);
     this.tasks.update((list) => [...list.filter((t) => !gone.has(t.id)), ...mine]);
+    if (changes.deletedIds.length)
+      this.shared.update((list) => list.filter((s) => !changes.deletedIds.includes(s.task.id)));
     if (theirs.size)
       this.shared.update((list) => list.map((s) => (theirs.has(s.task.id) ? { ...s, task: theirs.get(s.task.id)! } : s)));
   }

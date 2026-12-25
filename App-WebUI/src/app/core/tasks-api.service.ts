@@ -2,7 +2,7 @@ import { ApiService } from './api.service';
 import { I18nService } from './i18n.service';
 import { ApiResponse } from './models/api.model';
 import { Injectable, inject, signal } from '@angular/core';
-import { TaskCategory, TaskChanges, TaskHistoryEntry, TaskItem, TaskPinStatus, TaskRequest, TaskSettings, TaskShare, TaskShared, TaskSharePermission } from './models/tasks.model';
+import { TaskCategory, TaskChanges, TaskGroupMember, TaskHistoryEntry, TaskItem, TaskPeopleGroup, TaskPinStatus, TaskRequest, TaskSettings, TaskShare, TaskShared, TaskSharePermission } from './models/tasks.model';
 
 const LOCKED = 423;
 
@@ -30,6 +30,11 @@ export class TasksApiService {
   /** The tasks others shared with the caller: requests waiting for an answer and accepted ones. */
   shared(): Promise<TaskShared[]> {
     return this.data<TaskShared[]>('GET', '/tasks/shared');
+  }
+
+  /** The groups of the caller: accepted ones and invitations waiting for an answer. */
+  groups(): Promise<TaskPeopleGroup[]> {
+    return this.data<TaskPeopleGroup[]>('GET', '/tasks/groups');
   }
 
   lockPin(): Promise<TaskPinStatus> {
@@ -100,6 +105,10 @@ export class TasksApiService {
     return this.call<TaskChanges>('POST', `/tasks/items/${id}/duplicate`);
   }
 
+  deleteGroup(id: number): Promise<ApiResponse<number>> {
+    return this.call<number>('DELETE', `/tasks/groups/${id}`);
+  }
+
   deleteCategory(id: number): Promise<ApiResponse<number>> {
     return this.call<number>('DELETE', `/tasks/categories/${id}`);
   }
@@ -109,16 +118,33 @@ export class TasksApiService {
     return this.call<number>('DELETE', `/tasks/shares/${shareId}`);
   }
 
+  /** The admin removes a person from the group, or a person leaves (their own member id). */
+  removeMember(memberId: number): Promise<ApiResponse<number>> {
+    return this.call<number>('DELETE', `/tasks/groups/members/${memberId}`);
+  }
+
   removePin(pin: string): Promise<ApiResponse<TaskPinStatus>> {
     return this.call<TaskPinStatus>('POST', '/tasks/pin/remove', { pin });
+  }
+
+  declineGroup(id: number): Promise<ApiResponse<number>> {
+    return this.call<number>('POST', `/tasks/groups/${id}/decline`);
   }
 
   declineShare(shareId: number): Promise<ApiResponse<number>> {
     return this.call<number>('POST', `/tasks/shares/${shareId}/decline`);
   }
 
+  acceptGroup(id: number): Promise<ApiResponse<TaskPeopleGroup>> {
+    return this.call<TaskPeopleGroup>('POST', `/tasks/groups/${id}/accept`);
+  }
+
   acceptShare(shareId: number): Promise<ApiResponse<TaskShared>> {
     return this.call<TaskShared>('POST', `/tasks/shares/${shareId}/accept`);
+  }
+
+  createGroup(name: string): Promise<ApiResponse<TaskPeopleGroup>> {
+    return this.call<TaskPeopleGroup>('POST', '/tasks/groups', { name });
   }
 
   create(request: TaskRequest): Promise<ApiResponse<TaskChanges>> {
@@ -141,6 +167,10 @@ export class TasksApiService {
     return this.call<TaskChanges>('PUT', `/tasks/items/${id}`, request);
   }
 
+  renameGroup(id: number, name: string): Promise<ApiResponse<TaskPeopleGroup>> {
+    return this.call<TaskPeopleGroup>('PUT', `/tasks/groups/${id}`, { name });
+  }
+
   addCategory(name: string, color: string): Promise<ApiResponse<TaskCategory>> {
     return this.call<TaskCategory>('POST', '/tasks/categories', { name, color });
   }
@@ -161,8 +191,13 @@ export class TasksApiService {
   }
 
   /** Shares a task with the account of an e-mail address or mobile number; sharing again with the same person changes the permission. */
-  share(id: number, to: string, permission: TaskSharePermission): Promise<ApiResponse<TaskShare>> {
-    return this.call<TaskShare>('POST', `/tasks/items/${id}/shares`, { to, permission });
+  share(id: number, to: string, permission: TaskSharePermission, expiresOn: string | null): Promise<ApiResponse<TaskShare>> {
+    return this.call<TaskShare>('POST', `/tasks/items/${id}/shares`, { to, permission, expiresOn });
+  }
+
+  /** Invites the account of an e-mail address or mobile number into a group (admin only). */
+  invite(id: number, to: string, expiresOn: string | null): Promise<ApiResponse<TaskGroupMember>> {
+    return this.call<TaskGroupMember>('POST', `/tasks/groups/${id}/members`, { to, expiresOn });
   }
 
   bulk(ids: number[], action: string, categoryId: number | null): Promise<ApiResponse<TaskChanges>> {

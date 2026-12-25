@@ -11,7 +11,7 @@ using Thakurg.Domain.Entities;
 
 namespace Thakurg.Infrastructure.Services;
 
-// WhatsApp reminders of Tasks, in the time zone and language of each user, once per task, kind and day (TaskReminderLogs):
+// WhatsApp reminders of Tasks, in the time zone and language of each user, once per member, task, kind and day (TaskReminderLogs); the tasks of the groups a user is in are reminded to every member:
 // - due: a task with a time, "remind before" its time; a task without a time, at the daily reminder time;
 // - overdue: at the daily reminder time, every day until it is completed (when switched on);
 // - upcoming: at the daily reminder time, for tasks due in the next UpcomingDays days (when switched on).
@@ -111,8 +111,9 @@ public class TaskReminderService : ITaskReminderService
     {
         var now = LocalNow(user.TimeZone);
         var today = DateOnly.FromDateTime(now);
-        var tasks = (await _taskRepository.GetTasksAsync(user.UserId, cancellationToken)).Where(t => t is { CompletedOn: null, RemindEnabled: true, DueDate: not null }).ToList();
-        var sent = await _reminderRepository.GetSentAsync(tasks.Select(t => t.Id).ToList(), today, cancellationToken);
+        var own = await _taskRepository.GetTasksAsync(user.UserId, cancellationToken);
+        var tasks = own.Concat(await _taskRepository.GetGroupTasksAsync(user.AccountUserId, user.UserId, cancellationToken)).Where(t => t is { CompletedOn: null, RemindEnabled: true, DueDate: not null }).ToList();
+        var sent = await _reminderRepository.GetSentAsync(user.UserId, tasks.Select(t => t.Id).ToList(), today, cancellationToken);
         var app = names.GetValueOrDefault(user.Language) ?? names.GetValueOrDefault("en") ?? AppCodes.Tasks;
 
         foreach (var task in tasks)
@@ -123,7 +124,7 @@ public class TaskReminderService : ITaskReminderService
                 continue;
 
             var code = kind == TaskReminderKinds.Overdue ? MessageCodes.TasksWhatsAppOverdue : kind == TaskReminderKinds.Upcoming ? MessageCodes.TasksWhatsAppUpcoming : MessageCodes.TasksWhatsAppDue;
-            var log = new TaskReminderLog { TaskId = task.Id, Kind = kind, ForDate = today, Channel = TaskReminderKinds.WhatsApp, Status = TaskReminderKinds.Sent };
+            var log = new TaskReminderLog { TaskId = task.Id, UserId = user.UserId, Kind = kind, ForDate = today, Channel = TaskReminderKinds.WhatsApp, Status = TaskReminderKinds.Sent };
 
             try
             {

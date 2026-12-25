@@ -87,6 +87,11 @@
   border-radius: 12px;
 }
 
+.mt .ed-cl .grip {
+  cursor: grab;
+  touch-action: none;
+}
+
 .mt .ed-cl .cl-item.drag {
   opacity: 0.4;
 }

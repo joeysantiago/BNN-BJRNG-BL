@@ -33,11 +33,13 @@ public static partial class DependencyInjection
         services.AddScoped<ITaskRepository, TaskRepository>();
         services.AddScoped<ITaskUserRepository, TaskUserRepository>();
         services.AddScoped<ITaskShareRepository, TaskShareRepository>();
+        services.AddScoped<ITaskGroupRepository, TaskGroupRepository>();
         services.AddScoped<ITaskReminderRepository, TaskReminderRepository>();
 
         services.AddScoped<ITaskFileStore, TaskFileStore>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<ITaskShareService, TaskShareService>();
+        services.AddScoped<ITaskGroupService, TaskGroupService>();
         services.AddScoped<ITaskLimitsService, TaskLimitsService>();
         services.AddScoped<ITaskReminderService, TaskReminderService>();
         services.AddHostedService<TaskReminderWorker>();

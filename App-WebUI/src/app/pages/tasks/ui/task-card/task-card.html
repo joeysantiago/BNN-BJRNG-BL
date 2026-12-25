@@ -23,6 +23,9 @@
       } @else {
         <span><span class="dot" [style.background]="category()?.color ?? '#94a3b8'"></span>{{ state.categoryName(category()) }}</span>
       }
+      @if (task().groupId) {
+        <span><app-task-icon name="users" [size]="14" />{{ groups.find(task().groupId)?.name ?? share()?.groupName }}</span>
+      }
       <span><app-task-icon name="flag" [size]="14" />{{ i18n.t('tasks.pri.' + task().priority) }}</span>
       @if (repeat()) {
         <span><app-task-icon name="repeat" [size]="14" />{{ repeat() }}</span>

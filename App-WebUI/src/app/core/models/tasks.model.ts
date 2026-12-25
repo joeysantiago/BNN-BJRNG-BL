@@ -42,6 +42,7 @@ export interface TaskItem {
   repeatEvery: number;
   dueDate: string | null;
   dueTime: string | null;
+  groupId: number | null;
   remindEnabled: boolean;
   repeatType: TaskRepeat;
   deletedOn: string | null;
@@ -67,6 +68,7 @@ export interface TaskRequest {
   repeatEvery: number;
   dueDate: string | null;
   dueTime: string | null;
+  groupId: number | null;
   remindEnabled: boolean;
   repeatType: TaskRepeat;
   categoryId: number | null;
@@ -179,15 +181,19 @@ export type TaskSharePermission = 'read' | 'edit';
 /** A share waits for the person to accept it; accepted ones are in their Shared with me tab. */
 export type TaskShareStatus = 'pending' | 'accepted' | 'declined';
 
+/** The admin renames and deletes the group, invites and removes people and deletes any task of it; a member adds and edits tasks. */
+export type TaskGroupRole = 'admin' | 'member';
+
 /** The dashboard: the user's own tasks, or the tasks others shared with them. */
 export type TaskView = 'mine' | 'shared';
 
-/** One person a task is shared with, as its owner sees it. sharedWith is the e-mail or mobile number the owner typed. */
+/** One person a task is shared with, as its owner sees it. sharedWith is the e-mail or mobile number the owner typed; expiresOn (UTC) is when their access ends, null for never. */
 export interface TaskShare {
   id: number;
   name: string;
   createdOn: string;
   sharedWith: string;
+  expiresOn: string | null;
   status: TaskShareStatus;
   permission: TaskSharePermission;
 }
@@ -197,7 +203,9 @@ export interface TaskShared {
   id: number;
   task: TaskItem;
   sharedOn: string;
+  groupName: string;
   ownerName: string;
+  groupId: number | null;
   status: TaskShareStatus;
   permission: TaskSharePermission;
 }
@@ -205,7 +213,35 @@ export interface TaskShared {
 /** The editor sheet: an existing task, or a new one (optionally on a given due date). */
 export interface TaskEditorState {
   due: string | null;
+  groupId?: number | null;
   task: TaskItem | null;
+}
+
+/** One person of a task group (TaskGroupMemberDto). invitedWith is the e-mail or mobile number the admin typed. */
+export interface TaskGroupMember {
+  id: number;
+  name: string;
+  role: TaskGroupRole;
+  invitedWith: string;
+  expiresOn: string | null;
+  status: TaskShareStatus;
+}
+
+/** A task group of the user (accepted) or an invitation waiting for an answer (pending). Members are listed for accepted groups only. */
+export interface TaskPeopleGroup {
+  id: number;
+  name: string;
+  memberId: number;
+  invitedBy: string;
+  role: TaskGroupRole;
+  status: TaskShareStatus;
+  members: TaskGroupMember[];
+}
+
+/** A group with all its tasks: the ones the user made and the ones the other members made. */
+export interface TaskGroupSection {
+  group: TaskPeopleGroup;
+  tasks: TaskItem[];
 }
 
 /** A checklist line while the editor is open. key is local; id is null for a new line. */

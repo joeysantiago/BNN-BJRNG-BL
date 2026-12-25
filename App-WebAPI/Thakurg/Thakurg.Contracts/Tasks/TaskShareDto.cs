@@ -7,6 +7,8 @@ public class TaskShareDto
 
     public DateTime CreatedOn { get; set; }
 
+    public DateTime? ExpiresOn { get; set; }
+
     public string Name { get; set; } = string.Empty;
 
     public string Status { get; set; } = string.Empty;
