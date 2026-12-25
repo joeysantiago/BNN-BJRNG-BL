@@ -42,7 +42,19 @@ public class TrackerSyncService : ITrackerSyncService
         var applied = 0;
         var failed = 0;
         var ids = new Dictionary<int, int>();
+        var import = new TrackerImportResultDto();
         TrackerDataDto? state = null;
+
+        // The messages first: a change made on the phone to a transaction the phone read from a message names it by the message's LocalId, which is known only once the message is read.
+        if (request.Messages.Count > 0)
+        {
+            var read = await _transactionService.ImportSmsAsync(caller, new TrackerImportRequestDto { Messages = request.Messages }, cancellationToken);
+            import = read.Result;
+            state = read.State;
+
+            foreach (var id in read.Ids)
+                ids[id.Key] = id.Value;
+        }
 
         foreach (var op in request.Ops)
         {
@@ -59,15 +71,6 @@ public class TrackerSyncService : ITrackerSyncService
             {
                 failed++;
             }
-        }
-
-        var import = new TrackerImportResultDto();
-
-        if (request.Messages.Count > 0)
-        {
-            var read = await _transactionService.ImportSmsAsync(caller, new TrackerImportRequestDto { Messages = request.Messages }, cancellationToken);
-            import = read.Result;
-            state = read.State;
         }
 
         state ??= await _trackerService.GetStateAsync(caller, cancellationToken);

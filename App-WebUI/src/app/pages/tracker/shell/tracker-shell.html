@@ -31,7 +31,7 @@
           <button type="button" class="btn ghost icon" [class.spin]="reading()" [disabled]="reading() || state.syncing() || !state.data()" [attr.aria-label]="i18n.t('tracker.read.aria')" [attr.title]="i18n.t('tracker.read')" (click)="readPhone()">
             <svg stIco="phoneIn"></svg>
           </button>
-          <button type="button" class="btn ghost icon badge-dot" [class.spin]="state.syncing()" [disabled]="state.syncing() || reading() || !state.data() || !state.waiting()" [attr.aria-label]="i18n.t('tracker.upload.aria', { n: state.waiting() })" [attr.title]="i18n.t('tracker.upload')" (click)="upload()">
+          <button type="button" class="btn ghost icon badge-dot" [class.spin]="state.syncing()" [disabled]="state.syncing() || reading() || !state.data()" [attr.aria-label]="i18n.t('tracker.upload.aria', { n: state.waiting() })" [attr.title]="i18n.t('tracker.upload')" (click)="upload()">
             <svg stIco="cloudUp"></svg>@if (state.waiting()) {<b>{{ state.waiting() > 99 ? '99+' : state.waiting() }}</b>}
           </button>
           <a class="btn ghost icon badge-dot" routerLink="/tracker/app/alerts" [attr.aria-label]="i18n.t('tracker.alerts.bell', { n: state.unread() })">

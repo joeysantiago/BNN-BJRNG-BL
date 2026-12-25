@@ -62,10 +62,11 @@ export interface TrackerBackup {
   messages: TrackerImportSms[];
 }
 
-/** One received message of an SMS backup, as sent to POST /tracker/sms/import. */
+/** One received message of an SMS backup, as sent to POST /tracker/sms/import. localId is the negative id of the transaction the phone made from it (the sync maps it). */
 export interface TrackerImportSms {
   body: string;
   sender: string;
+  localId?: number;
   receivedAt: string;
 }
 
@@ -319,4 +320,57 @@ export interface TrackerSyncResult {
   applied: number;
   state: TrackerData;
   import: TrackerImportResult;
+}
+
+/** A payee of the merchant dictionary: what its name looks like in an SMS, the name shown, its category and kind (subscription, electricity, telecom). */
+export interface TrackerMerchantRule {
+  name: string;
+  pattern: string;
+  category: string;
+  kind: string | null;
+}
+
+/** A bank or payment app header the reader accepts: the name shown and the bank code kept on the transaction. */
+export interface TrackerSenderRule {
+  code: string;
+  name: string;
+}
+
+/** The payee the reader found in a message: the name shown, the text it came from, its category and kind, whether the dictionary knew it, whether it is a person. */
+export interface TrackerMerchantFound {
+  known: boolean;
+  person: boolean;
+  raw: string | null;
+  kind: string | null;
+  name: string | null;
+  category: string | null;
+}
+
+/** What the reader found in one bank SMS, before it becomes a transaction. */
+export interface TrackerParsedSms {
+  at: Date;
+  card: boolean;
+  amount: number;
+  known: boolean;
+  person: boolean;
+  isRefund: boolean;
+  ambiguous: boolean;
+  dateFound: boolean;
+  ref: string | null;
+  method: TrackerMethod;
+  account: string | null;
+  refText: string | null;
+  merchant: string | null;
+  type: TrackerType | null;
+  amountText: string | null;
+  accountText: string | null;
+  merchantRaw: string | null;
+  merchantKind: string | null;
+  merchantCategory: string | null;
+}
+
+/** The reading of one message: the transaction it makes, or why it makes none (tracker.out.<reason>). */
+export interface TrackerSmsRead {
+  skip: string | null;
+  txn: TrackerTxn | null;
 }
