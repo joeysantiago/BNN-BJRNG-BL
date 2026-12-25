@@ -19,10 +19,13 @@ public class TaskShareService : ITaskShareService
 
     private readonly ITaskRepository _taskRepository;
 
+    private readonly ITaskGroupRepository _groupRepository;
+
     private readonly ITaskShareRepository _shareRepository;
 
-    public TaskShareService(ITaskRepository taskRepository, ITaskShareRepository shareRepository, IMessageService messageService)
+    public TaskShareService(ITaskRepository taskRepository, ITaskShareRepository shareRepository, ITaskGroupRepository groupRepository, IMessageService messageService)
     {
+        _groupRepository = groupRepository;
         _taskRepository = taskRepository;
         _shareRepository = shareRepository;
         _messageService = messageService;
@@ -32,7 +35,10 @@ public class TaskShareService : ITaskShareService
 
     public async Task<List<TaskSharedDto>> GetIncomingAsync(TaskCallerDto caller, CancellationToken cancellationToken)
     {
-        return (await _shareRepository.GetIncomingAsync(caller.AccountUserId, cancellationToken)).Select(r => TaskMapper.ToDto(r.Share, r.Task, r.OwnerName)).ToList();
+        var shared = (await _shareRepository.GetIncomingAsync(caller.AccountUserId, cancellationToken)).Select(r => TaskMapper.ToDto(r.Share, r.Task, r.OwnerName));
+        var grouped = (await _groupRepository.GetIncomingTasksAsync(caller.AccountUserId, caller.UserId, cancellationToken)).Select(r => TaskMapper.ToDto(r.Task, r.Group, r.OwnerName));
+
+        return shared.Concat(grouped).ToList();
     }
 
     public async Task<List<TaskShareDto>> GetSharesAsync(TaskCallerDto caller, int taskId, CancellationToken cancellationToken)

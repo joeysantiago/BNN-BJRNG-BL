@@ -11,5 +11,5 @@ public interface ITaskReminderRepository
 
     Task<List<TaskReminderRecipientDto>> GetRecipientsAsync(string appCode, CancellationToken cancellationToken);
 
-    Task<HashSet<string>> GetSentAsync(IReadOnlyCollection<int> taskIds, DateOnly forDate, CancellationToken cancellationToken);
+    Task<HashSet<string>> GetSentAsync(int userId, IReadOnlyCollection<int> taskIds, DateOnly forDate, CancellationToken cancellationToken);
 }

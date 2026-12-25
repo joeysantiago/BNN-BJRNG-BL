@@ -9,6 +9,8 @@ public interface ITaskRepository
 
     Task AddTaskAsync(TaskItem task, CancellationToken cancellationToken);
 
+    Task<bool> IsGroupMemberAsync(int accountUserId, int groupId, CancellationToken cancellationToken);
+
     Task<int> CountCategoriesAsync(int userId, CancellationToken cancellationToken);
 
     Task AddCategoryAsync(TaskCategory category, CancellationToken cancellationToken);
@@ -18,6 +20,10 @@ public interface ITaskRepository
     Task<List<TaskItem>> GetDeletedAsync(int userId, CancellationToken cancellationToken);
 
     Task<TaskItem?> GetTaskAsync(int userId, int taskId, CancellationToken cancellationToken);
+
+    Task<TaskItem?> GetGroupAdminTaskAsync(int accountUserId, int taskId, CancellationToken cancellationToken);
+
+    Task<List<TaskItem>> GetGroupTasksAsync(int accountUserId, int userId, CancellationToken cancellationToken);
 
     Task AddHistoryAsync(IEnumerable<TaskHistory> history, CancellationToken cancellationToken);
 

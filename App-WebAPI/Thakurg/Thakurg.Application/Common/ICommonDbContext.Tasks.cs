@@ -12,6 +12,8 @@ public partial interface ICommonDbContext
 
     DbSet<TaskShare> TaskShares { get; }
 
+    DbSet<TaskGroup> TaskGroups { get; }
+
     DbSet<TaskHistory> TaskHistory { get; }
 
     DbSet<TaskCategory> TaskCategories { get; }
@@ -19,6 +21,8 @@ public partial interface ICommonDbContext
     DbSet<TaskAttachment> TaskAttachments { get; }
 
     DbSet<TaskLockSession> TaskLockSessions { get; }
+
+    DbSet<TaskGroupMember> TaskGroupMembers { get; }
 
     DbSet<TaskReminderLog> TaskReminderLogs { get; }
 

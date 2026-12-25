@@ -5,6 +5,8 @@ public class TaskReminderRecipientDto
 {
     public int UserId { get; set; }
 
+    public int AccountUserId { get; set; }
+
     public bool OverdueReminders { get; set; }
 
     public bool UpcomingReminders { get; set; }
