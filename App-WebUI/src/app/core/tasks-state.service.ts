@@ -200,9 +200,10 @@ export class TasksStateService {
   async remove(ids: number[]): Promise<void> {
     try {
       const res = ids.length === 1 ? await this.api.remove(ids[0]) : await this.api.bulk(ids, 'delete', null);
+      const own = ids.every((id) => !this.sharedOf(id));
       this.apply(res.data);
       this.stopSelecting();
-      this.toast(res.message ?? '', false, () => void this.restoreMany(ids));
+      this.toast(res.message ?? '', false, own ? () => void this.restoreMany(ids) : null);
     } catch (e) {
       this.fail(e);
     }
@@ -455,6 +456,8 @@ export class TasksStateService {
     const mine = changes.tasks.filter((t) => !theirs.has(t.id));
     const gone = new Set([...changes.deletedIds, ...mine.map((t) => t.id)]);
     this.tasks.update((list) => [...list.filter((t) => !gone.has(t.id)), ...mine]);
+    if (changes.deletedIds.length)
+      this.shared.update((list) => list.filter((s) => !changes.deletedIds.includes(s.task.id)));
     if (theirs.size)
       this.shared.update((list) => list.map((s) => (theirs.has(s.task.id) ? { ...s, task: theirs.get(s.task.id)! } : s)));
   }

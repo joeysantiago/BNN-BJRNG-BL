@@ -2,6 +2,7 @@ import { TaskIcon } from '../task-icon/task-icon';
 import { I18nService } from '../../../../core/i18n.service';
 import { TaskItem } from '../../../../core/models/tasks.model';
 import { TasksStateService } from '../../../../core/tasks-state.service';
+import { TasksGroupsService } from '../../../../core/tasks-groups.service';
 import { Component, ViewEncapsulation, computed, inject, input } from '@angular/core';
 import { formatYmd, isDone, statusOf, timeOf, ymd } from '../../../../core/tasks-dates';
 
@@ -25,6 +26,7 @@ export class TaskCard {
   readonly task = input.required<TaskItem>();
   protected readonly i18n = inject(I18nService);
   protected readonly state = inject(TasksStateService);
+  protected readonly groups = inject(TasksGroupsService);
   protected readonly done = computed(() => isDone(this.task()));
   protected readonly total = computed(() => this.task().checklist.length);
   protected readonly share = computed(() => this.state.sharedOf(this.task().id));

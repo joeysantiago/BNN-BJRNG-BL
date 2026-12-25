@@ -3,8 +3,9 @@ import { TaskIcon } from '../ui/task-icon/task-icon';
 import { AuthService } from '../../../core/auth.service';
 import { I18nService } from '../../../core/i18n.service';
 import { TasksStateService } from '../../../core/tasks-state.service';
-import { TaskGroup, TaskRequest, TaskTab } from '../../../core/models/tasks.model';
+import { TasksGroupsService } from '../../../core/tasks-groups.service';
 import { formatYmd, isDone, monthLabel } from '../../../core/tasks-dates';
+import { TaskGroup, TaskRequest, TaskTab } from '../../../core/models/tasks.model';
 import { Component, ViewEncapsulation, computed, inject, signal } from '@angular/core';
 
 /**
@@ -31,9 +32,11 @@ export class TasksDashboard {
   protected readonly i18n = inject(I18nService);
   private closeTimer?: ReturnType<typeof setTimeout>;
   protected readonly state = inject(TasksStateService);
+  protected readonly groups = inject(TasksGroupsService);
   protected readonly menu = signal<'when' | 'cat' | null>(null);
   protected readonly tabs: TaskTab[] = ['all', 'active', 'completed'];
   protected readonly mine = computed(() => this.state.view() === 'mine');
+  protected readonly plain = computed(() => this.state.accepted().filter((s) => !s.groupId));
   protected readonly scopes = ['all', 'today', 'week', 'nextweek', 'month', 'upcoming', 'overdue', 'nodate'];
   protected readonly overdueOn = computed(() => this.state.tab() === 'active' && this.state.scope() === 'overdue');
   protected readonly weekday = computed(() => new Intl.DateTimeFormat(this.state.locale(), { weekday: 'long' }).format(this.state.moment()));
@@ -62,6 +65,11 @@ export class TasksDashboard {
       this.hovered = false;
       this.menu.set(null);
     }, 200);
+  }
+
+  /** Opens the task editor for a new task of the group. */
+  addTo(groupId: number): void {
+    this.state.editor.set({ task: null, due: null, groupId });
   }
 
   /** Shared with me: share requests to answer and the tasks others shared with the user. */
@@ -182,7 +190,7 @@ export class TasksDashboard {
       return;
     const s = this.state.settings();
     const category = this.state.category();
-    const request: TaskRequest = { title, description: null, dueDate: this.state.quickDue(), dueTime: null, priority: s?.defaultPriority ?? 2, categoryId: category === 'all' ? (s?.defaultCategoryId ?? null) : category, isStarted: false, remindEnabled: true, repeatType: 'none', repeatEvery: 1, repeatUnit: '', checklist: [] };
+    const request: TaskRequest = { title, description: null, groupId: null, dueDate: this.state.quickDue(), dueTime: null, priority: s?.defaultPriority ?? 2, categoryId: category === 'all' ? (s?.defaultCategoryId ?? null) : category, isStarted: false, remindEnabled: true, repeatType: 'none', repeatEvery: 1, repeatUnit: '', checklist: [] };
     if (await this.state.save(null, request))
       this.quick.set('');
   }
