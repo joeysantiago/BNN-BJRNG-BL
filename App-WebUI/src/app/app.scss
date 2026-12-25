@@ -5,5 +5,12 @@ main {
 
 /* Room for the fixed footer at the bottom (its measured height, see site-footer.ts), so the end of the page is never hidden behind it. */
 main:not(.bare) {
-  padding-block-end: calc(var(--foot-space, calc(var(--foot-h) + env(safe-area-inset-bottom))) + 24px);
+  padding-block-end: calc(
+    var(--foot-space, calc(var(--foot-h) + env(safe-area-inset-bottom))) + 24px
+  );
+}
+
+/* A logged-in user has no site footer (app.ts signedIn), so only the safe area is kept. */
+main.nofoot:not(.bare) {
+  padding-block-end: calc(env(safe-area-inset-bottom) + 24px);
 }
