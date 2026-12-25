@@ -1,15 +1,16 @@
 import { Lang } from '../../core/site';
+import { userApps } from '../../core/apps';
 import { SeoService } from '../../core/seo.service';
 import { NgComponentOutlet } from '@angular/common';
-import { APP_LINKS, appLink } from '../../core/apps';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { I18nService } from '../../core/i18n.service';
 import { UserAvatar } from '../../shared/user-avatar';
-import { FEATURE_PROFILE } from '../../feature-routes';
+import { FEATURE_PROFILE, FEATURE_PROFILE_DETAILS } from '../../feature-routes';
 import { LookupService } from '../../core/lookup.service';
 import { LookupItem } from '../../core/models/lookup.model';
 import { ProfileDetails } from '../../core/models/auth.model';
+import { SettingsService } from '../../core/settings.service';
 import { DetailField, ProfileForm, ProfileNotice } from './profile.model';
 import { formatDate, formatDateTimeWithZone } from '../../core/date-format';
 import { Component, Type, WritableSignal, afterNextRender, computed, effect, inject, signal } from '@angular/core';
@@ -27,7 +28,7 @@ const PERSONAL: DetailField[] = [
 /**
  * /profile: every logged-in user's account page, laid out side by side so it fits one screen on a desktop: the profile card (picture, name, role, member since,
  * last login, how they logged in, apps), name and language with the apps this account may open, the mobile number and address (country, state and city picked from
- * the master tables; the company details are SnapKhata's part, FEATURE_PROFILE), the password
+ * the master tables; the company details are Khataebook's part, FEATURE_PROFILE), the password
  * (not for a session that logged in with a one-time code), the parts the user's apps bring (FEATURE_PROFILE) and deleting the account. Prerendered as an empty shell; the guard asks for the login in the browser.
  */
 @Component({
@@ -47,6 +48,7 @@ export class Profile {
   private readonly seo = inject(SeoService);
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18nService);
+  private readonly cfg = inject(SettingsService);
   private readonly lookups = inject(LookupService);
   protected readonly cities = signal<LookupItem[]>([]);
   protected readonly states = signal<LookupItem[]>([]);
@@ -56,6 +58,8 @@ export class Profile {
   protected readonly stateId = signal<number | null>(null);
   protected readonly countryId = signal<number | null>(null);
   protected readonly saving = signal<ProfileForm | null>(null);
+  /** The fields the user's apps add to the "Your details" card (FEATURE_PROFILE_DETAILS), for example Tracker's names and mobile numbers. */
+  protected readonly detailPanels = signal<Type<unknown>[]>([]);
   protected readonly details = signal<ProfileDetails | null>(null);
   protected readonly pwNotice = signal<ProfileNotice | null>(null);
   protected readonly infoNotice = signal<ProfileNotice | null>(null);
@@ -65,8 +69,8 @@ export class Profile {
   protected readonly since = computed(() => formatDate(this.auth.user()?.createdOn));
   protected readonly byCode = computed(() => this.auth.user()?.loginMethod === 'otp');
   protected readonly lastLogin = computed(() => formatDateTimeWithZone(this.auth.user()?.lastLoginOn));
-  /** A feature branch may not have every app's pages: an app whose page is not routed here is listed without a link. */
-  protected readonly apps = computed(() => (this.auth.isAdmin() ? APP_LINKS : this.auth.apps().map(appLink)).map((a) => (a.path && this.router.config.some((r) => r.path === a.path!.split('/')[1]) ? a : { ...a, path: null })));
+  /** The apps this account may open (core/apps.ts userApps); one whose page is not routed here is listed without a link. */
+  protected readonly apps = computed(() => userApps(this.auth.isAdmin(), this.auth.apps(), this.router.config, (id) => this.cfg.on(id)));
 
   constructor() {
     effect(() => {
@@ -190,6 +194,8 @@ export class Profile {
   /** Loads the profile parts of the apps this account may open (the guard has restored the login before this page opens). */
   private async loadPanels(): Promise<void> {
     const own = FEATURE_PROFILE.filter((p) => this.auth.hasApp(p.app)).sort((a, b) => a.order - b.order);
+    const fields = FEATURE_PROFILE_DETAILS.filter((p) => this.auth.hasApp(p.app)).sort((a, b) => a.order - b.order);
+    this.detailPanels.set(await Promise.all(fields.map((p) => p.load())));
     this.panels.set(await Promise.all(own.map((p) => p.load())));
   }
 
