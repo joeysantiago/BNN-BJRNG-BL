@@ -10,6 +10,7 @@ import { AppSettings, ConnectionField, FeatureFlags, FeatureId, SettingsOverride
 const LOAD_TIMEOUT = environment.timings.settingsLoadMs;
 const SAVE_TIMEOUT = environment.timings.settingsSaveMs;
 const WAKE_TIMEOUT = environment.timings.apiWakeMs;
+const RETRY_DELAYS = environment.timings.settingsRetryMs;
 
 /** Same rule as the API: 2 to 20 whole numbers, the first 0, each larger than the one before, at most 100000. */
 export const validStops = (v: unknown): v is number[] => Array.isArray(v) && v.length >= 2 && v.length <= 20 && v.every((n) => Number.isInteger(n)) && v[0] === 0 && v[v.length - 1] <= 100000 && v.every((n, i) => i === 0 || n > v[i - 1]);
@@ -23,8 +24,11 @@ const sameStops = (a: number[], b: number[]): boolean => a.length === b.length &
 @Injectable({ providedIn: 'root' })
 
 export class SettingsService {
+  /** True once the API has answered; until then the switches are the fallback (all on). */
+  private loaded = false;
   private readonly api = inject(ApiService);
   private readonly files = inject(StaticTexts);
+  private running: Promise<void> | null = null;
   /** Options the logged-in user switched off for themselves (set by AuthService). They only hide: a site-wide switch that is off stays off. */
   private readonly hidden = signal<string[]>([]);
   readonly overrides = signal<SettingsOverrides>({});
@@ -66,20 +70,27 @@ export class SettingsService {
   /**
    * The page names built into the site (StaticTexts, made from the seed scripts at build time) at once, then the settings from the API. The prerender waits
    * a short time for the API; the browser never waits: the API answers in the background with a long wait (a sleeping API and database take about a minute)
-   * and the page updates then. Never throws: until the API answers, the structural fallback stays in use.
+   * and the page updates then; a failed call is repeated. Never throws: until the API answers, the structural fallback stays in use.
    */
   async load(): Promise<void> {
     const names = await this.files.get<AppSettings['pageNames']>('page-names.json');
     if (names)
       this.base.update((b) => ({ ...b, pageNames: { ...names, ...b.pageNames } }));
     if (!this.browser)
-      return this.fetch(LOAD_TIMEOUT);
-    void this.fetch(WAKE_TIMEOUT);
+      return this.request(LOAD_TIMEOUT);
+    void this.keepTrying();
   }
 
   /** The options the logged-in user switched off for themselves; an empty list after a logout. */
   setHidden(codes: string[]): void {
     this.hidden.set(codes);
+  }
+
+  /** Asks the API again when it has not answered yet (after a call that is still running). Does nothing once the settings are in place. */
+  async ensureLoaded(): Promise<void> {
+    await this.running;
+    if (!this.loaded)
+      await this.request(WAKE_TIMEOUT);
   }
 
   /** Set the speeds (Mbps) printed on the speed test gauge. Invalid lists are ignored. */
@@ -144,6 +155,7 @@ export class SettingsService {
       return '';
     const res = await this.api.sendFull<Partial<AppSettings>>('PUT', '/settings', this.api.json(body), SAVE_TIMEOUT);
     this.base.set(this.merge(res.data));
+    this.loaded = true;
     this.overrides.set(this.clean(this.overrides()));
     return res.message ?? '';
   }
@@ -156,11 +168,28 @@ export class SettingsService {
 
   // #region Private Methods
 
+  /** The first load in the browser: a failed call is repeated after each of the waits, then left to the next login. */
+  private async keepTrying(): Promise<void> {
+    await this.ensureLoaded();
+    for (const ms of RETRY_DELAYS) {
+      if (this.loaded)
+        return;
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      await this.ensureLoaded();
+    }
+  }
+
+  /** One call at a time: a call made while one is running joins it. */
+  private request(ms: number): Promise<void> {
+    return (this.running ??= this.fetch(ms).finally(() => (this.running = null)));
+  }
+
   /** The settings from the API; page names it leaves out keep the built-in ones. */
   private async fetch(ms: number): Promise<void> {
     try {
       const data = await this.api.get<Partial<AppSettings>>('/settings', ms);
       this.base.update((b) => ({ ...this.merge(data), pageNames: { ...b.pageNames, ...data.pageNames } }));
+      this.loaded = true;
     } catch (e) {
       console.warn('Settings could not be loaded from the API; using the built-in page names and the empty fallback.', e);
     }

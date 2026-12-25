@@ -51,6 +51,11 @@ export class AuthService {
     this.api.useAuth({ token: () => this.token, refresh: () => this.recover() });
     // The options the user switched off for themselves follow the login (and are dropped on logout).
     effect(() => this.cfg.setHidden(this.user()?.hiddenFeatures ?? []));
+    // A login wakes the database, so settings that could not be loaded at startup are read now.
+    effect(() => {
+      if (this.user())
+        void this.cfg.ensureLoaded();
+    });
     if (this.browser)
       this.listenToTabs();
   }
