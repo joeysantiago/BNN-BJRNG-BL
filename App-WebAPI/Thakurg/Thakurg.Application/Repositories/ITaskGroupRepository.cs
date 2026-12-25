@@ -1,3 +1,4 @@
+using Thakurg.Contracts.Tasks;
 using Thakurg.Domain.Entities;
 
 namespace Thakurg.Application.Repositories;
@@ -16,6 +17,8 @@ public interface ITaskGroupRepository
     Task ClearGroupAsync(int groupId, DateTime now, CancellationToken cancellationToken);
 
     Task<TaskGroupMember?> GetMemberAsync(int memberId, CancellationToken cancellationToken);
+
+    Task<List<TaskGroupCandidateDto>> GetCandidatesAsync(int groupId, CancellationToken cancellationToken);
 
     Task<TaskGroupMember?> GetMembershipAsync(int groupId, int accountUserId, CancellationToken cancellationToken);
 

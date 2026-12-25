@@ -1,8 +1,8 @@
 import { TaskIcon } from '../task-icon/task-icon';
 import { I18nService } from '../../../../core/i18n.service';
-import { TaskPeopleGroup } from '../../../../core/models/tasks.model';
 import { TasksStateService } from '../../../../core/tasks-state.service';
 import { TasksGroupsService } from '../../../../core/tasks-groups.service';
+import { TaskPeopleGroup, TaskGroupCandidate } from '../../../../core/models/tasks.model';
 import { Component, ElementRef, ViewEncapsulation, inject, signal, viewChild } from '@angular/core';
 import { formatMoment, fromInputValue, isExpired, toInputValue } from '../../../../core/tasks-dates';
 
@@ -31,6 +31,7 @@ export class TaskGroups {
   protected readonly groups = inject(TasksGroupsService);
   protected readonly state = inject(TasksStateService);
   protected readonly open = signal<number | null>(null);
+  protected readonly candidates = signal<TaskGroupCandidate[]>([]);
   private readonly nameInput = viewChild.required<ElementRef<HTMLInputElement>>('nameInput');
 
   // #region Public Methods
@@ -40,10 +41,12 @@ export class TaskGroups {
   }
 
   /** Opens or closes the people of one group. */
-  toggle(group: TaskPeopleGroup): void {
+  async toggle(group: TaskPeopleGroup): Promise<void> {
     this.open.set(this.open() === group.id ? null : group.id);
     this.invite.set('');
     this.expiry.set('');
+    this.candidates.set([]);
+    await this.loadCandidates(group);
   }
 
   /** Closes when the dark area around the sheet is clicked (not the sheet itself). */
@@ -80,8 +83,10 @@ export class TaskGroups {
   async send(event: Event, group: TaskPeopleGroup): Promise<void> {
     event.preventDefault();
     const to = this.invite().trim();
-    if (to && (await this.act(() => this.groups.invite(group, to, fromInputValue(this.expiry())))))
+    if (to && (await this.act(() => this.groups.invite(group, to, fromInputValue(this.expiry()))))) {
       this.invite.set('');
+      await this.loadCandidates(group);
+    }
   }
 
   /** A new end of access for one person of the group, also to invite them again after it ran out; an empty value means no expiry. */
@@ -102,6 +107,15 @@ export class TaskGroups {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Only the admin invites, so only the admin reads the list; a late answer for a group that was closed meanwhile is dropped. */
+  private async loadCandidates(group: TaskPeopleGroup): Promise<void> {
+    if (this.open() !== group.id || group.role !== 'admin')
+      return;
+    const found = await this.groups.candidates(group.id);
+    if (this.open() === group.id)
+      this.candidates.set(found);
   }
 
   // #endregion

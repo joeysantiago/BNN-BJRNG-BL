@@ -73,7 +73,7 @@
       </form>
       @if (mode === 'login' && qaOn) {
         <div class="qa">
-          <button type="button" class="btn lg" [disabled]="busy()" (click)="qaTap()">{{ i18n.t(busy() ? 'auth.busy' : 'auth.qa.btn') }}</button>
+          <!-- <button type="button" class="btn lg" [disabled]="busy()" (click)="qaTap()">{{ i18n.t(busy() ? 'auth.busy' : 'auth.qa.btn') }}</button> -->
         </div>
       }
       @if (mode === 'login' && quickLogins().length) {

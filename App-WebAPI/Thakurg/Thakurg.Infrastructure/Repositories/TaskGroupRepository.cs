@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Thakurg.Application.Common;
 using Thakurg.Application.Repositories;
+using Thakurg.Contracts.Auth;
 using Thakurg.Contracts.Tasks;
 using Thakurg.Domain.Common;
 using Thakurg.Domain.Entities;
@@ -54,6 +55,16 @@ public class TaskGroupRepository : ITaskGroupRepository
     public Task<TaskGroupMember?> GetMemberAsync(int memberId, CancellationToken cancellationToken)
     {
         return _dbContext.TaskGroupMembers.WhereActive().FirstOrDefaultAsync(m => m.Id == memberId && _dbContext.TaskGroups.WhereActive().Any(g => g.Id == m.GroupId), cancellationToken);
+    }
+
+    // Active accounts that may open Tasks (ticked for them, or administrators) and are not in the group yet; removed and declined people can be picked again.
+    public Task<List<TaskGroupCandidateDto>> GetCandidatesAsync(int groupId, CancellationToken cancellationToken)
+    {
+        var members = _dbContext.TaskGroupMembers.WhereActive().Where(m => m.GroupId == groupId && m.Status != TaskShareStatuses.Declined).Select(m => m.UserId);
+        var ticked = _dbContext.UserAppAccess.WhereActive().Where(a => _dbContext.Apps.WhereActive().Any(app => app.Id == a.AppId && app.Code == AppCodes.Tasks)).Select(a => a.UserId);
+        var admins = _dbContext.Roles.Where(r => r.Code == RoleCodes.Admin || r.Code == RoleCodes.SuperAdmin).Select(r => r.Id);
+
+        return _dbContext.Users.AsNoTracking().WhereActive().Where(u => !members.Contains(u.Id) && (ticked.Contains(u.Id) || admins.Contains(u.RoleId))).OrderBy(u => u.DisplayName).ThenBy(u => u.Id).Select(u => new TaskGroupCandidateDto { To = u.Email, Name = u.DisplayName }).ToListAsync(cancellationToken);
     }
 
     // The row of one group and one account, removed ones too (GroupId + UserId is unique).

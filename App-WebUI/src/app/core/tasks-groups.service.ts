@@ -1,8 +1,8 @@
 import { isPlatformBrowser } from '@angular/common';
 import { TasksApiService } from './tasks-api.service';
 import { TasksStateService } from './tasks-state.service';
-import { TaskGroupSection, TaskPeopleGroup } from './models/tasks.model';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { TaskGroupSection, TaskPeopleGroup, TaskGroupCandidate } from './models/tasks.model';
 
 const REFRESH_MS = 45000;
 
@@ -52,6 +52,15 @@ export class TasksGroupsService {
 
   async leave(group: TaskPeopleGroup): Promise<boolean> {
     return this.run(() => this.api.removeMember(group.memberId));
+  }
+
+  /** The people the admin can pick from; a failed read leaves the list empty, the address can still be typed. */
+  async candidates(groupId: number): Promise<TaskGroupCandidate[]> {
+    try {
+      return await this.api.groupCandidates(groupId);
+    } catch {
+      return [];
+    }
   }
 
   async rename(group: TaskPeopleGroup, name: string): Promise<boolean> {

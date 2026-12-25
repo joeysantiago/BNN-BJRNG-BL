@@ -23,6 +23,9 @@
           <span class="crumb">{{ crumb() }}</span>
           <div class="top-actions">
             <button type="button" class="btn ghost icon" [attr.aria-label]="i18n.t('tasks.search.label')" (click)="search()"><app-task-icon name="search" /></button>
+            <button type="button" class="btn ghost icon badge-dot" [attr.aria-label]="i18n.t('tasks.group.manage')" [attr.title]="i18n.t('tasks.group.manage')" (click)="groups.managing.set(true)">
+              <app-task-icon name="users" />@if (groups.requests().length) {<b>{{ groups.requests().length }}</b>}
+            </button>
             <button type="button" class="btn ghost icon badge-dot" [attr.aria-label]="i18n.t('tasks.rem.label', { n: state.reminders().length })" [attr.aria-expanded]="state.bell()" (click)="state.bell.set(!state.bell())">
               <app-task-icon name="bell" />@if (state.reminders().length) {<b>{{ state.reminders().length }}</b>}
             </button>

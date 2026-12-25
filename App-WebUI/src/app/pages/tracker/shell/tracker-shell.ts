@@ -89,7 +89,7 @@ export class TrackerShell implements OnDestroy {
     }
   }
 
-  /** The cloud button: sends every change and bank SMS saved on the device in one call. The only way the database is used. */
+  /** The cloud button: sends every change and bank SMS saved on the device in one call and takes the whole data back, also when nothing is waiting (so a device that sent nothing still gets what another device synced). The only way the database is used. */
   async upload(): Promise<void> {
     await this.state.sync();
   }

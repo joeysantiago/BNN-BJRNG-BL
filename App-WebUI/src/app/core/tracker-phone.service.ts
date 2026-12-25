@@ -9,8 +9,9 @@ import { TrackerImportSms, TrackerTrackingAction } from './models/tracker.model'
  * Tracker in the Android app (thakurg-Apps/thakurg-android, plugin SmsTracker). Turning tracking on shows the app's notice and then Android's SMS
  * permission popup, and only when the user allows it is tracking turned on in the account too. While tracking is on, the bank SMS the phone caught are
  * collected: the whole inbox the first time (every past bank SMS of the phone), then what is new, when Tracker opens, when the app comes back to the front, and
- * at once when a new bank SMS arrives. Collecting only saves them on the device (the outbox of TrackerStateService); nothing goes to the server until the user
- * presses Sync, which sends them all in one call, and the server skips any it already has. "Read all SMS again" collects the whole inbox once more (nothing
+ * at once when a new bank SMS arrives. Collecting saves them on the device (the outbox of TrackerStateService) and reads them there at once, so every one that
+ * is a transaction shows on the phone with no upload; nothing goes to the server until the user presses Sync, which sends them all in one call (with the changes
+ * made to those transactions), and the server skips any it already has. "Read all SMS again" collects the whole inbox once more (nothing
  * is counted twice). In a browser there is no plugin, and tracking changes only the account.
  */
 @Injectable({ providedIn: 'root' })
@@ -93,7 +94,7 @@ export class TrackerPhoneService {
 
   // #region Private Methods
 
-  /** Saves messages in the outbox; resolves how many were new there. */
+  /** Saves messages in the outbox and reads them on the phone; resolves how many were new there. */
   private store(messages: NativeSms[]): Promise<number> {
     const list: TrackerImportSms[] = messages.map((m) => ({ body: m.body, sender: m.sender, receivedAt: new Date(m.receivedAt).toISOString() }));
     return this.state.queueMessages(list);

@@ -122,6 +122,7 @@ public class TrackerTransactionService : ITrackerTransactionService
 
         var user = await UserAsync(caller, cancellationToken);
         var result = new TrackerImportResultDto();
+        var ids = new Dictionary<int, int>();
         var latest = DateTime.UtcNow.AddDays(1);
         var confirmations = 0;
 
@@ -132,19 +133,27 @@ public class TrackerTransactionService : ITrackerTransactionService
 
             if (body.Length == 0 || body.Length > _options.Limits.MaxSmsLength || receivedAt <= DateTime.UnixEpoch || receivedAt > latest)
                 result.Skipped++;
-            else if (await _repository.HasSmsAsync(user.Id, Hash(body), receivedAt, cancellationToken))
+            else if (await _repository.GetSmsAsync(user.Id, Hash(body), receivedAt, cancellationToken) is { } known)
+            {
                 result.Already++;
+
+                if (message.LocalId is < 0 && known.TransactionId is { } existing)
+                    ids[message.LocalId.Value] = existing;
+            }
             else if (await ProcessAsync(user, string.IsNullOrWhiteSpace(message.Sender) ? GuessSender(body) : message.Sender.Trim(), body, receivedAt, false, cancellationToken) is { } read)
             {
                 Count(result, read.Outcome);
                 confirmations += read.Confirmation ? 1 : 0;
+
+                if (message.LocalId is < 0 && read.Txn is { } made)
+                    ids[message.LocalId.Value] = made.Id;
             }
         }
 
         if (result.Created + result.Duplicates + confirmations > 0)
             await _flows.ReflowAsync(user, cancellationToken);
 
-        return new TrackerImportReadDto { Result = result, State = await _trackerService.GetStateAsync(caller, cancellationToken) };
+        return new TrackerImportReadDto { Result = result, Ids = ids, State = await _trackerService.GetStateAsync(caller, cancellationToken) };
     }
 
     public async Task<ServiceResultDto<TrackerDataDto>> AddAsync(TrackerCallerDto caller, TrackerTxnRequestDto request, CancellationToken cancellationToken)

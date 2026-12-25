@@ -44,7 +44,7 @@ public interface ITrackerRepository
 
     Task<TrackerTransaction?> GetTransactionAsync(int userId, int id, CancellationToken cancellationToken);
 
-    Task<bool> HasSmsAsync(int userId, string bodyHash, DateTime receivedOn, CancellationToken cancellationToken);
+    Task<TrackerSmsText?> GetSmsAsync(int userId, string bodyHash, DateTime receivedOn, CancellationToken cancellationToken);
 
     Task<List<TrackerTransaction>> GetDuplicateCandidatesAsync(int userId, string? reference, string bodyHash, long amountMinor, DateTime from, DateTime to, CancellationToken cancellationToken);
 }

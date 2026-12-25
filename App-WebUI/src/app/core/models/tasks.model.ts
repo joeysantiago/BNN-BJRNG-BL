@@ -227,6 +227,12 @@ export interface TaskGroupMember {
   status: TaskShareStatus;
 }
 
+/** An existing account the admin can pick to invite; `to` is its e-mail address. */
+export interface TaskGroupCandidate {
+  to: string;
+  name: string;
+}
+
 /** A task group of the user (accepted) or an invitation waiting for an answer (pending). Members are listed for accepted groups only. */
 export interface TaskPeopleGroup {
   id: number;

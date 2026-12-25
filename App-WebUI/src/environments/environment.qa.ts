@@ -11,6 +11,7 @@ export const environment = {
     apiWakeMs: 120000,
     settingsLoadMs: 5000,
     settingsSaveMs: 15000,
+    settingsRetryMs: [2000, 5000, 15000, 30000],
     musicLoadMs: 120000,
     musicResumeGapMs: 60000
   },

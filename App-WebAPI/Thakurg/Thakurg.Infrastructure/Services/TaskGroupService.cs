@@ -93,6 +93,13 @@ public class TaskGroupService : ITaskGroupService
         return new ServiceResultDto<TaskGroupDto> { Data = await OneAsync(caller, groupId, cancellationToken), Message = await _messageService.GetAsync(MessageCodes.TasksGroupAccepted) };
     }
 
+    public async Task<List<TaskGroupCandidateDto>> GetCandidatesAsync(TaskCallerDto caller, int groupId, CancellationToken cancellationToken)
+    {
+        var group = await RequireAdminAsync(caller, groupId, cancellationToken);
+
+        return await _groupRepository.GetCandidatesAsync(group.Id, cancellationToken);
+    }
+
     public async Task<ServiceResultDto<TaskGroupDto>> CreateAsync(TaskCallerDto caller, TaskGroupRequestDto request, CancellationToken cancellationToken)
     {
         var group = new TaskGroup { Name = ValidName(request), CreatedBy = caller.AccountUserId };

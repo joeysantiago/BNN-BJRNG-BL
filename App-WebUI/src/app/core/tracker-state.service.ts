@@ -4,11 +4,15 @@ import { I18nService } from './i18n.service';
 import { TRACKER_CATEGORIES } from './tracker-meta';
 import { TrackerApiService } from './tracker-api.service';
 import { trackerLoad, trackerSave } from './tracker-store';
-import { TRACKER_IMPORT_BATCH, TRACKER_SYNC_OPS } from './tracker-backup';
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { TRACKER_IMPORT_BATCH, TRACKER_SYNC_OPS } from './tracker-backup';
+import { flagDuplicate, readTrackerSms, trackerSmsBody } from './tracker-sms-reader';
 import { TrackerCache, TrackerData, TrackerDay, TrackerFilter, TrackerFlow, TrackerImportSms, TrackerMonth, TrackerOp, TrackerOutbox, TrackerPeriod, TrackerSlice, TrackerTotals, TrackerTxn } from './models/tracker.model';
 
 const DAY = 864e5;
+
+/** The ids the phone gives the transactions it reads from SMS start here and count down, far from the small temporary ids of the ones typed in. */
+const LOCAL_SMS_ID = -1_000_000;
 
 /** The flows that are spending (what was bought), and the ones that take spending back. */
 const SPENDING: readonly TrackerFlow[] = ['spend', 'cardSpend', 'emi'];
@@ -19,6 +23,7 @@ const REFUNDS: readonly TrackerFlow[] = ['refund', 'cardRefund'];
  * dashboard draws (worked out here from the transactions, as the prototype did). Every list is a computed signal, so a change shows everywhere at once.
  * The numbers are of the chosen period (a month or a year, the current month at first) and follow each transaction's flow: spending is what was
  * bought (bank and card spends and EMIs, less refunds); money out of the bank adds the card bills paid; self transfers and the card's payments count nowhere.
+ * Every bank SMS the phone collects is read on the phone at once (tracker-sms-reader.ts) and shows as a transaction before any upload; uploading is the user's choice.
  * The database is not used on every tap. Every change is applied to the copy on this device and saved in the outbox together with the bank SMS the phone caught;
  * sync() (the Sync button) sends them all in one call and takes the whole data back. Only the first visit, when the device has no copy yet, loads from the server.
  */
@@ -199,8 +204,14 @@ export class TrackerStateService {
     this.failed.set(false);
     const cache = await trackerLoad<TrackerCache>(this.key());
     if (cache?.data) {
-      this.outbox.set(cache.outbox);
-      this.data.set(cache.data);
+      // Messages saved before the phone read them itself (no id yet) are read now, once.
+      const unread = cache.outbox.messages.filter((m) => m.localId === undefined);
+      const read = this.localise(cache.data, unread, cache.outbox);
+      const by = new Map(unread.map((m, i) => [m, read.messages[i]]));
+      this.outbox.set(unread.length ? { ...cache.outbox, messages: cache.outbox.messages.map((m) => by.get(m) ?? m) } : cache.outbox);
+      this.data.set(read.made.length ? { ...cache.data, txns: [...cache.data.txns, ...read.made] } : cache.data);
+      if (unread.length)
+        await this.save();
       return;
     }
     try {
@@ -215,7 +226,7 @@ export class TrackerStateService {
   async adopt(data: TrackerData, clear: boolean): Promise<void> {
     if (clear)
       this.outbox.set({ ops: [], messages: [] });
-    this.data.set(this.outbox().ops.reduce((d, op) => applyOp(d, op, new Date().toISOString()), data));
+    this.data.set(this.compose(data, this.outbox()));
     await this.save();
   }
 
@@ -231,7 +242,7 @@ export class TrackerStateService {
       return false;
     }
     const next = op.kind === 'add' ? { ...op, tempId: this.tempId() } : op;
-    const dropped = op.kind === 'remove' && (op.id ?? 0) < 0;
+    const dropped = op.kind === 'remove' && (op.id ?? 0) < 0 && (op.id ?? 0) > LOCAL_SMS_ID;
     this.outbox.update((o) => ({ ...o, ops: dropped ? o.ops.filter((x) => x.tempId !== op.id && x.id !== op.id) : [...o.ops, next] }));
     this.data.set(applyOp(data, next, new Date().toISOString()));
     await this.save();
@@ -239,13 +250,22 @@ export class TrackerStateService {
     return true;
   }
 
-  /** Saves bank SMS (from the phone, a pasted text or a backup file) on this device to be read at the next sync; one already waiting is not added twice. */
+  /**
+   * Saves bank SMS (from the phone, a pasted text or a backup file) on this device and reads them here at once: each one that is a transaction shows in every
+   * screen now, and the message waits to be uploaded (the server reads it again, and keeps the changes made to the transaction). One already waiting, or already
+   * a transaction of the data, is not added twice.
+   */
   async queueMessages(messages: TrackerImportSms[]): Promise<number> {
     const key = (m: TrackerImportSms) => `${m.sender}|${m.receivedAt}|${m.body}`;
     const waiting = new Set(this.outbox().messages.map(key));
-    const fresh = messages.filter((m) => !waiting.has(key(m)) && waiting.add(key(m)));
+    const data = this.data();
+    const known = new Set((data?.txns ?? []).filter((t) => t.sms).map((t) => `${trackerSmsBody(t.sms!.body)}|${new Date(t.sms!.receivedAt).getTime()}`));
+    const fresh = messages.filter((m) => !waiting.has(key(m)) && waiting.add(key(m)) && !known.has(`${trackerSmsBody(m.body)}|${new Date(m.receivedAt).getTime()}`));
     if (fresh.length) {
-      this.outbox.update((o) => ({ ...o, messages: [...o.messages, ...fresh] }));
+      const read = data ? this.localise(data, fresh) : { messages: fresh, made: [] };
+      this.outbox.update((o) => ({ ...o, messages: [...o.messages, ...read.messages] }));
+      if (data && read.made.length)
+        this.data.set({ ...data, txns: [...data.txns, ...read.made] });
       await this.save();
     }
     return fresh.length;
@@ -264,14 +284,17 @@ export class TrackerStateService {
     try {
       do {
         const { ops, messages } = this.outbox();
-        const sent = { ops: ops.slice(0, TRACKER_SYNC_OPS), messages: messages.slice(0, TRACKER_IMPORT_BATCH) };
+        // A change to a transaction the phone read from a message goes in the same call as the message or after it, never before (the server maps the message's id).
+        const later = new Set(messages.slice(TRACKER_IMPORT_BATCH).map((m) => m.localId));
+        const cut = ops.findIndex((op) => op.id != null && later.has(op.id));
+        const sent = { ops: ops.slice(0, Math.min(TRACKER_SYNC_OPS, cut < 0 ? ops.length : cut)), messages: messages.slice(0, TRACKER_IMPORT_BATCH) };
         const res = await this.api.sync(sent.ops, sent.messages);
         total.applied += res.applied;
         total.failed += res.failed;
         total.created += res.import.created;
         const rest = { ops: ops.slice(sent.ops.length), messages: this.outbox().messages.slice(sent.messages.length) };
         this.outbox.set(rest);
-        this.data.set(rest.ops.reduce((d, op) => applyOp(d, op, new Date().toISOString()), res.state));
+        this.data.set(this.compose(res.state, rest));
         await this.save();
       } while (this.waiting() > 0);
       if ((this.open() ?? 0) < 0)
@@ -357,6 +380,36 @@ export class TrackerStateService {
 
   private async save(): Promise<void> {
     await trackerSave(this.key(), { outbox: this.outbox(), data: this.data() } satisfies TrackerCache);
+  }
+
+  /** The data of the server with what still waits on this device put back on top: the transactions the phone read from the waiting messages, then the changes in the order they were made. */
+  private compose(base: TrackerData, outbox: TrackerOutbox): TrackerData {
+    const made: TrackerTxn[] = [];
+    const read = outbox.messages.filter((m) => (m.localId ?? 0) < 0).sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+    for (const m of read) {
+      const txn = readTrackerSms(m, m.localId ?? 0, base.owner, base.settings).txn;
+      if (txn)
+        made.push(flagDuplicate(txn, [...base.txns, ...made]));
+    }
+    return outbox.ops.reduce((d, op) => applyOp(d, op, new Date().toISOString()), { ...base, txns: [...base.txns, ...made] });
+  }
+
+  /**
+   * Reads messages on the phone: each one that is a transaction gets the next local id (and is returned in `made`, flagged when it repeats an earlier one);
+   * the others get 0, read and nothing to show. The returned messages are the given ones, in the same order, with their ids.
+   */
+  private localise(data: TrackerData, messages: TrackerImportSms[], outbox = this.outbox()): { messages: TrackerImportSms[]; made: TrackerTxn[] } {
+    let next = Math.min(LOCAL_SMS_ID, ...outbox.messages.map((m) => m.localId ?? 0));
+    const made: TrackerTxn[] = [];
+    const stored = new Map<TrackerImportSms, TrackerImportSms>();
+    for (const m of [...messages].sort((a, b) => a.receivedAt.localeCompare(b.receivedAt))) {
+      const read = readTrackerSms(m, next - 1, data.owner, data.settings);
+      if (read.txn)
+        made.push(flagDuplicate(read.txn, [...data.txns, ...made]));
+      next = read.txn ? next - 1 : next;
+      stored.set(m, { ...m, localId: read.txn?.id ?? 0 });
+    }
+    return { messages: messages.map((m) => stored.get(m) ?? m), made };
   }
 
   private passes(t: TrackerTxn, f: TrackerFilter): boolean {

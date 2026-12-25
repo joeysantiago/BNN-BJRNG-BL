@@ -157,9 +157,9 @@ public class TrackerRepository : ITrackerRepository
 
     // The transactions that could be the same payment: the same reference, the same SMS text, or the same amount in the time window. The service decides.
     // A message imported before: the same text received at the same moment.
-    public Task<bool> HasSmsAsync(int userId, string bodyHash, DateTime receivedOn, CancellationToken cancellationToken)
+    public Task<TrackerSmsText?> GetSmsAsync(int userId, string bodyHash, DateTime receivedOn, CancellationToken cancellationToken)
     {
-        return _dbContext.TrackerSmsTexts.WhereActive().AnyAsync(s => s.TrackerUserId == userId && s.BodyHash == bodyHash && s.ReceivedOn == receivedOn, cancellationToken);
+        return _dbContext.TrackerSmsTexts.WhereActive().FirstOrDefaultAsync(s => s.TrackerUserId == userId && s.BodyHash == bodyHash && s.ReceivedOn == receivedOn, cancellationToken);
     }
 
     public Task<List<TrackerTransaction>> GetDuplicateCandidatesAsync(int userId, string? reference, string bodyHash, long amountMinor, DateTime from, DateTime to, CancellationToken cancellationToken)

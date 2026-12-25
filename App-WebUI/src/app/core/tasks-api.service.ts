@@ -2,7 +2,7 @@ import { ApiService } from './api.service';
 import { I18nService } from './i18n.service';
 import { ApiResponse } from './models/api.model';
 import { Injectable, inject, signal } from '@angular/core';
-import { TaskCategory, TaskChanges, TaskGroupMember, TaskHistoryEntry, TaskItem, TaskPeopleGroup, TaskPinStatus, TaskRequest, TaskSettings, TaskShare, TaskShared, TaskSharePermission } from './models/tasks.model';
+import { TaskCategory, TaskChanges, TaskGroupCandidate, TaskGroupMember, TaskHistoryEntry, TaskItem, TaskPeopleGroup, TaskPinStatus, TaskRequest, TaskSettings, TaskShare, TaskShared, TaskSharePermission } from './models/tasks.model';
 
 const LOCKED = 423;
 
@@ -133,6 +133,11 @@ export class TasksApiService {
 
   declineShare(shareId: number): Promise<ApiResponse<number>> {
     return this.call<number>('POST', `/tasks/shares/${shareId}/decline`);
+  }
+
+  /** The existing accounts that can be invited into a group (admin only). */
+  groupCandidates(id: number): Promise<TaskGroupCandidate[]> {
+    return this.data<TaskGroupCandidate[]>('GET', `/tasks/groups/${id}/candidates`);
   }
 
   acceptGroup(id: number): Promise<ApiResponse<TaskPeopleGroup>> {
