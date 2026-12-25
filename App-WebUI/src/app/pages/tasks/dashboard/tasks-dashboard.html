@@ -138,8 +138,29 @@
     <div id="tasks-list" role="tabpanel" aria-labelledby="tasks-tab-shared">
       @if (!state.loaded()) {
         <div class="card empty"><p class="muted">{{ i18n.t('tasks.loading') }}</p></div>
-      } @else if (state.shared().length) {
+      } @else if (state.shared().length || groups.list().length) {
         <div class="list">
+          <div class="row end"><button type="button" class="btn sm" (click)="groups.managing.set(true)"><app-task-icon name="users" [size]="16" />{{ i18n.t('tasks.group.manage') }}</button></div>
+          @if (groups.requests().length) {
+            <h2 class="ghead">{{ i18n.t('tasks.group.requests') }} <span class="c num">· {{ groups.requests().length }}</span></h2>
+            @for (g of groups.requests(); track g.id) {
+              <article class="card share-req">
+                <span class="share-req-txt"><b>{{ g.name }}</b><small>{{ i18n.t('tasks.group.invitedBy', { name: g.invitedBy }) }}</small></span>
+                <span class="share-req-acts">
+                  <button type="button" class="btn sm" (click)="groups.respond(g, false)">{{ i18n.t('tasks.share.decline') }}</button>
+                  <button type="button" class="btn sm pri" (click)="groups.respond(g, true)">{{ i18n.t('tasks.share.accept') }}</button>
+                </span>
+              </article>
+            }
+          }
+          @for (s of groups.sections(); track s.group.id) {
+            <h2 class="ghead"><app-task-icon name="users" [size]="16" /> {{ s.group.name }} <span class="c num">· {{ s.tasks.length }}</span><span class="sp"></span><button type="button" class="btn sm" (click)="addTo(s.group.id)"><app-task-icon name="plus" [size]="16" />{{ i18n.t('tasks.add') }}</button></h2>
+            @for (t of s.tasks; track t.id) {
+              <app-task-card [task]="t" />
+            } @empty {
+              <p class="muted">{{ i18n.t('tasks.group.empty') }}</p>
+            }
+          }
           @if (state.requests().length) {
             <h2 class="ghead">{{ i18n.t('tasks.share.requests') }} <span class="c num">· {{ state.requests().length }}</span></h2>
             @for (s of state.requests(); track s.id) {
@@ -152,9 +173,9 @@
               </article>
             }
           }
-          @if (state.accepted().length) {
-            <h2 class="ghead">{{ i18n.t('tasks.tab.shared') }} <span class="c num">· {{ state.accepted().length }}</span></h2>
-            @for (s of state.accepted(); track s.id) {
+          @if (plain().length) {
+            <h2 class="ghead">{{ i18n.t('tasks.tab.shared') }} <span class="c num">· {{ plain().length }}</span></h2>
+            @for (s of plain(); track s.id) {
               <app-task-card [task]="s.task" />
             }
           }
@@ -164,6 +185,7 @@
           <span class="big"><app-task-icon name="users" [size]="30" /></span>
           <h2>{{ i18n.t('tasks.share.empty') }}</h2>
           <p class="muted">{{ i18n.t('tasks.share.emptyHint') }}</p>
+          <div class="row center"><button type="button" class="btn pri" (click)="groups.managing.set(true)"><app-task-icon name="users" [size]="18" />{{ i18n.t('tasks.group.manage') }}</button></div>
         </div>
       }
     </div>
