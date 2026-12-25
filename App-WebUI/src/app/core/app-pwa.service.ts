@@ -12,7 +12,7 @@ const INSTALLABLE: readonly string[] = ['khata', 'creta', 'nexon', 'youtube', 't
 const MANIFEST_MS = 8000;
 
 /**
- * Makes every app (Speed test, Creta, Nexon, YouTube, SnapKhata, My Tasks) installable as its own app on a phone or computer. Routes live in the hash, so
+ * Makes every app (Speed test, Creta, Nexon, YouTube, Khataebook, Tasks) installable as its own app on a phone or computer. Routes live in the hash, so
  * every screen shares the path "/"; an installed app therefore runs at its own path /apps/<code>/ (the scope and start address of its manifest, a
  * copy of the app shell written by scripts/postbuild.mjs). Different scopes and manifest ids keep each install apart, and one never replaces another.
  * - In an app's own window (/apps/<code>/) the page keeps that app's manifest whatever screen is open.
@@ -33,8 +33,8 @@ export class AppPwaService {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   /** The branch's own app when it has no speed test (the site's manifest is then that app's), else null. */
   private readonly home = FEATURE_APPS.includes('speedtest') ? null : ((FEATURE_APPS.find((a) => INSTALLABLE.includes(a)) ?? null) as InstallableApp | null);
-  /** The app whose own window this is (the path /apps/<code>/), or null on the plain site and on the server. */
-  private readonly own = (this.browser ? /^\/apps\/(khata|creta|nexon|youtube|tasks|speedtest)\/?$/.exec(location.pathname)?.[1] ?? null : null) as AppWindow | null;
+  /** The app whose own window this is (the path /apps/<code>/, or /apps/<code>/index.html in a one-app Android app), or null on the plain site and on the server. */
+  private readonly own = (this.browser ? /^\/apps\/(khata|creta|nexon|youtube|tasks|speedtest)(\/|\/index\.html)?$/.exec(location.pathname)?.[1] ?? null : null) as AppWindow | null;
 
   constructor() {
     const app = this.own ?? this.home;
