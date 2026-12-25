@@ -36,6 +36,7 @@ export class TrackerShell implements OnDestroy {
   private readonly title = inject(Title);
   private readonly router = inject(Router);
   private readonly skipped = signal(false);
+  protected readonly reading = signal(false);
   private readonly pwa = inject(AppPwaService);
   protected readonly auth = inject(AuthService);
   protected readonly i18n = inject(I18nService);
@@ -78,9 +79,18 @@ export class TrackerShell implements OnDestroy {
     this.pwa.leave();
   }
 
-  /** The Sync button: saves what the phone caught, then sends every change and bank SMS saved on the device in one call. The only way the database is used. */
-  async sync(): Promise<void> {
-    await this.phone.collect();
+  /** The phone button: saves the bank SMS the phone caught on this device only. No call to the server or the database. */
+  async readPhone(): Promise<void> {
+    this.reading.set(true);
+    try {
+      await this.phone.collect();
+    } finally {
+      this.reading.set(false);
+    }
+  }
+
+  /** The cloud button: sends every change and bank SMS saved on the device in one call. The only way the database is used. */
+  async upload(): Promise<void> {
     await this.state.sync();
   }
 

@@ -35,6 +35,8 @@ export const TRACKER_ICONS: Record<TrackerIconName, TrackerIconShape[]> = {
   tag: [{ tag: 'path', d: 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z' }, { tag: 'circle', cx: 7.5, cy: 7.5, r: 1.5 }],
   spark: [{ tag: 'path', d: 'M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8' }],
   filter: [{ tag: 'path', d: 'M22 3H2l8 9.46V19l4 2v-8.54z' }],
+  phoneIn: [{ tag: 'rect', x: 6, y: 2, width: 12, height: 20, rx: 2 }, { tag: 'path', d: 'M12 7v7M9 11l3 3 3-3M11 18h2' }],
+  cloudUp: [{ tag: 'path', d: 'M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2' }, { tag: 'path', d: 'M12 12v9M8 16l4-4 4 4' }],
 };
 
 /** Icons drawn for left-to-right that turn around in Arabic (right to left). */
